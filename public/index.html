@@ -164,8 +164,16 @@ function renderInsights(){
   $('pairResult').innerHTML=PAIRMSG;
   const people=activePlayers();
   if(people.length<4){$('pairControls').textContent='Cüt seçimi üçün ən azı 4 aktiv oyunçu lazımdır.';return}
-  $('pairControls').innerHTML=Array.from({length:4},(_,i)=>`<label>Cüt ${i<2?'A':'B'} · oyunçu ${i%2+1}<select class="pairPlayer" data-index="${i}"><option value="">Seçin</option>${people.map(p=>`<option value="${p.id}" ${p.id===PAIRIDS[i]?'selected':''}>${escHtml(p.name)}</option>`).join('')}</select></label>`).join('')+'<button id="pairBtn">Cütləri müqayisə et</button>';
-  document.querySelectorAll('.pairPlayer').forEach(s=>s.onchange=()=>{PAIRIDS[+s.dataset.index]=+s.value;++pregameRun;$('pairBtn').disabled=false;PAIRMSG='';$('pairResult').textContent=''});
+  const firstPairs=allPairs(), pairValue=pair=>pair.map(p=>p.id).join(',');
+  const a=PAIRIDS.slice(0,2).join(','),b=PAIRIDS.slice(2,4).join(',');
+  const allowedA=firstPairs.some(p=>pairValue(p)===a)?a:'';
+  const secondPairs=allowedA?allPairs(allowedA.split(',').map(Number)):[];
+  const allowedB=secondPairs.some(p=>pairValue(p)===b)?b:'';
+  const options=(pairs,current)=>'<option value="">Cütü seçin</option>'+pairs.map(p=>'<option value="'+pairValue(p)+'" '+(pairValue(p)===current?'selected':'')+'>'+p.map(x=>escHtml(x.name)).join(' + ')+'</option>').join('');
+  $('pairControls').innerHTML='<label>Cüt A<select id="forecastPairA">'+options(firstPairs,allowedA)+'</select></label><label>Cüt B<select id="forecastPairB" '+(allowedA?'':'disabled')+'>'+options(secondPairs,allowedB)+'</select></label><button id="pairBtn" '+(allowedA&&allowedB?'':'disabled')+'>Cütləri müqayisə et</button>';
+  const choose=(a,b)=>{PAIRIDS.splice(0,4,...[...a.split(','),...b.split(',')].map(Number));PAIRMSG='';renderInsights()};
+  $('forecastPairA').onchange=e=>choose(e.target.value,'');
+  $('forecastPairB').onchange=e=>choose(allowedA,e.target.value);
   $('pairBtn').onclick=comparePairs;
 }
 function trendFacts(pid){
@@ -196,15 +204,15 @@ let pregameRun=0;
 function pregameFacts(ids, ms){
   const [a,b,c,d]=ids,P=calc(ms);
   const matches=(x,y,u,v)=>(x===u&&y===v)||(x===v&&y===u);
-  const wins=[0,0];
+  const wins=[0,0], points=[0,0];
   for(const m of ms){
-    if(matches(m.w1,m.w2,a,b)&&matches(m.l1,m.l2,c,d))wins[0]++;
-    if(matches(m.w1,m.w2,c,d)&&matches(m.l1,m.l2,a,b))wins[1]++;
+    if(matches(m.w1,m.w2,a,b)&&matches(m.l1,m.l2,c,d)){wins[0]++;points[0]+=Number(m.result)||0}
+    if(matches(m.w1,m.w2,c,d)&&matches(m.l1,m.l2,a,b)){wins[1]++;points[1]+=Number(m.result)||0}
   }
   const teams=[[a,b],[c,d]].map(([x,y],i)=>{
     const together=pairHistory(x,y,ms);
     return {players:[x,y].map(id=>({name:pname(id),games:P[id].g,wins:P[id].w})),
-      gamesTogether:together.games,winsTogether:together.wins,headToHeadWins:wins[i],
+      gamesTogether:together.games,winsTogether:together.wins,headToHeadWins:wins[i],headToHeadPoints:points[i],
       averageElo:Math.round((P[x].e+P[y].e)/2)};
   });
   const enough=ids.every(id=>P[id].g>=5), gap=teams[0].averageElo-teams[1].averageElo;
@@ -217,12 +225,16 @@ async function comparePairs(){
   const box=$('pairResult'),button=$('pairBtn'),ids=Array.from({length:4},(_,i)=>PAIRIDS[i]);
   if(ids.some(id=>!id||!activePlayers().some(p=>p.id===id))||new Set(ids).size!==4){box.textContent='Püşkdən çıxan 4 fərqli oyunçunu seçin.';return}
   const run=++pregameRun,f=pregameFacts(ids,orderedMatches(actMatches()));
-  PAIRMSG='';box.textContent='AI proqnozu hazırlanır…';button.disabled=true;
+  const [a,b]=f.teams;
+  const label=t=>escHtml(t.players.map(p=>p.name).join(' + '));
+  const summary='<p><b>Orta Elo:</b> '+label(a)+' — '+a.averageElo+'; '+label(b)+' — '+b.averageElo+'.</p>'+
+    '<p><b>Üz-üzə:</b> '+f.headToHeadGames+' oyun. '+(f.headToHeadGames?'Qələbə hesabı '+a.headToHeadWins+'–'+b.headToHeadWins+'; nəticə xalları '+a.headToHeadPoints+'–'+b.headToHeadPoints+'.':'Bu cütlər əvvəllər qarşılaşmayıb.')+'</p>';
+  PAIRMSG=summary;box.innerHTML=summary+'<p>AI proqnozu hazırlanır…</p>';button.disabled=true;
   try{
     const text=await requestInsight('pregame',{...f,displayPreference:'Qısa nəticə və tərəflər üçün diqqət nöqtəsi yaz. Cədvəl, Elo balı, faiz və oyun saylarını təkrarlama.'});
-    if(run===pregameRun){box.textContent=text;PAIRMSG=escHtml(text)}
+    if(run===pregameRun){PAIRMSG=summary+'<p><b>AI fikri:</b> '+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
   }catch(e){
-    if(run===pregameRun){const text=f.forecast+' AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası');box.textContent=text;PAIRMSG=escHtml(text)}
+    if(run===pregameRun){const text=f.forecast+' AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası');PAIRMSG=summary+'<p>'+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
   }finally{if(run===pregameRun)button.disabled=false}
 }
 function showRecap(winners,losers){
