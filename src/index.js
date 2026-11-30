@@ -560,6 +560,19 @@ async function route(req, env) {
     if ((x = p.match(/^\/api\/admin\/players\/(\d+)$/)) && m === 'DELETE') return removePlayer(env, +x[1]);
     if ((x = p.match(/^\/api\/admin\/matches\/(\d+)$/)) && m === 'PATCH') return patchMatch(req, env, +x[1]);
     if (p === '/api/admin/log' && m === 'GET') return J((await env.DB.prepare('SELECT * FROM audit_log ORDER BY id DESC LIMIT 100').all()).results);
+    if (p === '/api/admin/reset' && m === 'POST') {
+      const body = await req.json().catch(() => null);
+      if (body?.confirm !== 'SIFIRLA' || typeof body.key !== 'string' || !body.key || body.key.length > 256)
+        return J({ error: 'Sıfırlama təsdiqi və admin açarı tələb olunur' }, 400);
+      const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+      if (!env.AUTH_LIMITER || !(await env.AUTH_LIMITER.limit({ key: ip })).success)
+        return J({ error: 'Bir dəqiqə sonra yenidən yoxlayın' }, 429);
+      if (!await same(body.key, env.ADMIN_ACCESS_KEY)) return J({ error: 'Admin açarı yanlışdır' }, 403);
+      await ensureRecapTable(env);
+      await env.DB.batch(['match_recaps','matches','ai_cache','players','audit_log']
+        .map(table => env.DB.prepare('DELETE FROM ' + table)));
+      return J({ ok: true });
+    }
     if (p === '/api/admin/export.csv' && m === 'GET') return exportCsv(env);
   }
   return J({ error: 'tapılmadı' }, 404);
