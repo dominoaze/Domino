@@ -42,6 +42,8 @@ svg{width:100%;height:auto}
 .recap-part p{margin:0;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .recap-winners{--recap-color:#15803d}.recap-losers{--recap-color:#1d4ed8}
 @media(prefers-color-scheme:dark){.recap-winners{--recap-color:#86efac}.recap-losers{--recap-color:#93c5fd}}
+.pair-ai{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.pair-ai p{margin:.35rem 0;white-space:pre-wrap;line-height:1.5}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1>🎲 Domino statistika</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
@@ -228,11 +230,11 @@ async function comparePairs(){
   const [a,b]=f.teams;
   const label=t=>escHtml(t.players.map(p=>p.name).join(' + '));
   const summary='<p><b>Orta Elo:</b> '+label(a)+' — '+a.averageElo+'; '+label(b)+' — '+b.averageElo+'.</p>'+
-    '<p><b>Üz-üzə:</b> '+f.headToHeadGames+' oyun. '+(f.headToHeadGames?'Qələbə hesabı '+a.headToHeadWins+'–'+b.headToHeadWins+'; nəticə xalları '+a.headToHeadPoints+'–'+b.headToHeadPoints+'.':'Bu cütlər əvvəllər qarşılaşmayıb.')+'</p>';
+    '<p><b>Üz-üzə oyun sayı:</b> '+f.headToHeadGames+' oyun. '+(f.headToHeadGames?'Qələbə hesabı '+a.headToHeadWins+'–'+b.headToHeadWins+'; nəticə xalları '+a.headToHeadPoints+'–'+b.headToHeadPoints+'.':'Bu cütlər əvvəllər qarşılaşmayıb.')+'</p>';
   PAIRMSG=summary;box.innerHTML=summary+'<p>AI proqnozu hazırlanır…</p>';button.disabled=true;
   try{
-    const text=await requestInsight('pregame',{...f,displayPreference:'Qısa nəticə və tərəflər üçün diqqət nöqtəsi yaz. Cədvəl, Elo balı, faiz və oyun saylarını təkrarlama.'});
-    if(run===pregameRun){PAIRMSG=summary+'<p><b>AI fikri:</b> '+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
+    const text=await requestInsight('pregame',{...f,displayPreference:'Maksimum 35 söz yaz: bir qısa nəticə və yalnız əsas varsa hər cütə bir qısa qeyd. Cədvəl, Elo balı, faiz və oyun saylarını təkrarlama.'});
+    if(run===pregameRun){PAIRMSG=summary+'<div class="pair-ai"><b>AI fikri</b><p>'+escHtml(text)+'</p></div>';box.innerHTML=PAIRMSG}
   }catch(e){
     if(run===pregameRun){const text=f.forecast+' AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası');PAIRMSG=summary+'<p>'+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
   }finally{if(run===pregameRun)button.disabled=false}
