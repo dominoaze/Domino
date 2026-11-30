@@ -309,7 +309,7 @@ return parseCSV(await file.text())}
 function rAdm(){if(ROLE!=='admin'){$('adm').innerHTML='<p class="mut sm">Yalnız admin görə bilər.</p>';return}
 $('adm').innerHTML=`<p><input id="npName" placeholder="Yeni oyunçu adı"><button id="npAdd">Əlavə et</button>
 &nbsp; <select id="dp">${activePlayers().map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('')}</select><button id="dpDel">Sil/arxivlə</button>
-&nbsp; <button id="csv">CSV yüklə</button> <button id="logbtn">Tarixçə</button>
+&nbsp; <button id="csv">CSV yüklə</button> <button id="logbtn">Tarixçə</button> <button id="resetData" style="color:var(--bad)">Bütün məlumatları sıfırla</button><dialog id="resetDialog"><form id="resetForm"><h3>Bütün məlumatları sıfırla</h3><p>Oyunçular, oyunlar, statistika, saxlanmış icmallar və tarixçə silinəcək. Bu əməliyyatı geri qaytarmaq olmur.</p><label>Təsdiq üçün SIFIRLA yaz<input id="resetConfirm" required autocomplete="off"></label><label>Admin açarı<input id="resetKey" type="password" required autocomplete="current-password"></label><p id="resetError" role="alert"></p><button type="button" id="resetCancel">İmtina</button> <button type="submit" id="resetSubmit">Birdəfəlik sil</button></form></dialog>
 &nbsp; <button id="tgPrepare">1. Botu hazırla</button> <button id="tgConnect">2. Qrupu qoş</button> <button id="tgTest">3. Telegramı yoxla</button>
 </p>
 <p id="tgTestStatus" class="mut sm"></p>
@@ -322,6 +322,17 @@ $('adm').innerHTML=`<p><input id="npName" placeholder="Yeni oyunçu adı"><butto
 <p id="impStatus" class="sm">${IMPMSG}</p>`;
 $('npAdd').onclick=async()=>{try{await api('/admin/players',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('npName').value})});await load()}catch(e){alert(e.msg)}};
 $('dpDel').onclick=async()=>{try{await api('/admin/players/'+$('dp').value,{method:'DELETE'});await load()}catch(e){alert(e.msg)}};
+$('resetData').onclick=()=>{$('resetForm').reset();$('resetError').textContent='';$('resetDialog').showModal()};
+$('resetCancel').onclick=()=>$('resetDialog').close();
+$('resetDialog').addEventListener('close',()=>$('resetForm').reset());
+$('resetForm').onsubmit=async e=>{
+  e.preventDefault();
+  const confirm=$('resetConfirm').value.trim(),key=$('resetKey').value.trim(),submit=$('resetSubmit');
+  if(confirm!=='SIFIRLA'){$('resetError').textContent='Təsdiq üçün SIFIRLA yazın.';return}
+  submit.disabled=true;$('resetError').textContent='';
+  try{await api('/admin/reset',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({confirm,key})});location.reload()}
+  catch(err){$('resetError').textContent=err.msg||'Sıfırlama alınmadı';submit.disabled=false}
+};
 $('csv').onclick=()=>{fetch('/api/admin/export.csv').then(r=>{if(!r.ok)throw Error('CSV yüklənmədi');return r.blob()}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='domino-oyunlar.csv';a.click()})};
 $('logbtn').onclick=async()=>{const l=await api('/admin/log');$('logbox').innerHTML='<ul class="sm">'+l.map(x=>`<li>${escHtml(x.at.slice(0,16).replace('T',' '))} — ${escHtml(x.action)}: ${escHtml(x.detail||'')}</li>`).join('')+'</ul>'};
 $('tgPrepare').onclick=async()=>{const s=$('tgTestStatus');s.textContent='Bot hazırlanır…';try{await api('/admin/telegram-prepare',{method:'POST'});s.textContent='✅ Hazırdır. İndi Telegramda Domino qrupuna /domino@ShirinliDomino_bot yazın, sonra “2. Qrupu qoş” düyməsinə basın.'}catch(e){s.textContent='⚠ '+(e.msg||'Telegram xətası')}};
