@@ -55,6 +55,7 @@ svg{width:100%;height:auto}
 <section class="card"><h2>🤖 Oyun təhlili</h2>
 <button id="trendBtn">Seçilmiş oyunçunun son oyunları</button> <span id="trendStatus" class="mut sm"></span>
 <p id="trendText" class="sm"></p>
+<h2>Oyunöncəsi proqnoz</h2><p class="mut sm">Püşkdən çıxan cütləri seç. Proqnoz saxlanmış oyunlara əsaslanır.</p><div id="pregameControls" class="row"></div><p id="pregameStats" class="sm"></p><p id="pregameAdvice" class="sm" aria-live="polite"></p>
 <h2>Dörd oyunçu üçün cüt seçimi</h2><div id="pairControls" class="row"></div>
 <div id="pairResult" class="sm"></div></section>
 <section class="card"><h2>MVP</h2><div id="mv"></div></section>
@@ -159,6 +160,7 @@ const PAIRIDS=[];
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const orderedMatches=ms=>[...ms].sort((a,b)=>String(a.played_at).localeCompare(String(b.played_at))||(a.id||0)-(b.id||0));
 function renderInsights(){
+  renderPregame();
   $('trendText').textContent=TRENDMSG;
   $('pairResult').innerHTML=PAIRMSG;
   const people=activePlayers();
@@ -192,6 +194,46 @@ async function showTrend(){
   try{const t=await requestInsight('trend',facts);if(PROF===pid){TRENDMSG=t;$('trendText').textContent=t}}
   catch(e){$('trendText').textContent='AI təhlili alınmadı: '+(e.msg||'şəbəkə xətası')}
   finally{$('trendBtn').disabled=false;$('trendStatus').textContent=''}
+}
+const pregameSelection=['','','',''];
+let pregameRun=0;
+function pregameFacts(ids, ms){
+  const [a,b,c,d]=ids,P=calc(ms);
+  const matches=(x,y,u,v)=>(x===u&&y===v)||(x===v&&y===u);
+  const wins=[0,0];
+  for(const m of ms){
+    if(matches(m.w1,m.w2,a,b)&&matches(m.l1,m.l2,c,d))wins[0]++;
+    if(matches(m.w1,m.w2,c,d)&&matches(m.l1,m.l2,a,b))wins[1]++;
+  }
+  const teams=[[a,b],[c,d]].map(([x,y],i)=>{
+    const together=pairHistory(x,y,ms);
+    return {players:[x,y].map(id=>({name:pname(id),games:P[id].g,wins:P[id].w})),
+      gamesTogether:together.games,winsTogether:together.wins,headToHeadWins:wins[i],
+      averageElo:Math.round((P[x].e+P[y].e)/2)};
+  });
+  const enough=ids.every(id=>P[id].g>=5), gap=teams[0].averageElo-teams[1].averageElo;
+  return {teams,headToHeadGames:wins[0]+wins[1],period:ssn||'bütün dövr',
+    forecast:!enough?'Məlumat azdır; favorit demək tezdir.':Math.abs(gap)<40?'Elo-ya görə cütlər yaxındır.':'Elo-ya görə üstün görünən cüt: '+teams[gap>0?0:1].players.map(p=>p.name).join(' + ')};
+}
+function renderPregame(){
+  const box=$('pregameControls'),people=activePlayers();
+  ++pregameRun;$('pregameStats').textContent='';$('pregameAdvice').textContent='';
+  if(people.length<4){box.textContent='Proqnoz üçün ən azı 4 aktiv oyunçu lazımdır.';return}
+  box.innerHTML=Array.from({length:4},(_,i)=>'<label>Cüt '+(i<2?'A':'B')+' · oyunçu '+(i%2+1)+'<select data-pregame="'+i+'"><option value="">Seçin</option>'+people.map(p=>'<option value="'+p.id+'">'+escHtml(p.name)+'</option>').join('')+'</select></label>').join('')+'<button id="pregameBtn">AI proqnozu</button>';
+  for(const select of box.querySelectorAll('select')){
+    const i=+select.dataset.pregame;select.value=pregameSelection[i];pregameSelection[i]=select.value;
+    select.onchange=()=>{pregameSelection[i]=select.value;++pregameRun;$('pregameStats').textContent='';$('pregameAdvice').textContent='';$('pregameBtn').disabled=false};
+  }
+  $('pregameBtn').onclick=async()=>{
+    const advice=$('pregameAdvice'),stats=$('pregameStats');
+    if(pregameSelection.some(x=>!x)||new Set(pregameSelection).size!==4){advice.textContent='Püşkdən çıxan 4 fərqli oyunçunu seçin.';return}
+    const run=++pregameRun,button=$('pregameBtn'),f=pregameFacts(pregameSelection.map(Number),orderedMatches(actMatches()));
+    stats.textContent=f.forecast+' '+(f.headToHeadGames?'Bu tərkibdə üz-üzə: '+f.teams[0].headToHeadWins+'–'+f.teams[1].headToHeadWins+'.':'Bu tərkibdə əvvəlki qarşılaşma yoxdur.');
+    advice.textContent='AI oyunöncəsi qeydi hazırlayır…';button.disabled=true;
+    try{const text=await requestInsight('pregame',f);if(run===pregameRun)advice.textContent=text}
+    catch(e){if(run===pregameRun)advice.textContent='AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası')}
+    finally{if(run===pregameRun)button.disabled=false}
+  };
 }
 function pairHistory(a,b,ms){const x=ms.filter(m=>(m.w1===a&&m.w2===b)||(m.w1===b&&m.w2===a)||(m.l1===a&&m.l2===b)||(m.l1===b&&m.l2===a));
   return {games:x.length,wins:x.filter(m=>(m.w1===a&&m.w2===b)||(m.w1===b&&m.w2===a)).length}}
