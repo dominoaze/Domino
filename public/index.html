@@ -164,8 +164,16 @@ function renderInsights(){
   $('pairResult').innerHTML=PAIRMSG;
   const people=activePlayers();
   if(people.length<4){$('pairControls').textContent='Cüt seçimi üçün ən azı 4 aktiv oyunçu lazımdır.';return}
-  $('pairControls').innerHTML=Array.from({length:4},(_,i)=>`<label>Cüt ${i<2?'A':'B'} · oyunçu ${i%2+1}<select class="pairPlayer" data-index="${i}"><option value="">Seçin</option>${people.map(p=>`<option value="${p.id}" ${p.id===PAIRIDS[i]?'selected':''}>${escHtml(p.name)}</option>`).join('')}</select></label>`).join('')+'<button id="pairBtn">Cütləri müqayisə et</button>';
-  document.querySelectorAll('.pairPlayer').forEach(s=>s.onchange=()=>{PAIRIDS[+s.dataset.index]=+s.value;++pregameRun;$('pairBtn').disabled=false;PAIRMSG='';$('pairResult').textContent=''});
+  const firstPairs=allPairs(), pairValue=pair=>pair.map(p=>p.id).join(',');
+  const a=PAIRIDS.slice(0,2).join(','),b=PAIRIDS.slice(2,4).join(',');
+  const allowedA=firstPairs.some(p=>pairValue(p)===a)?a:'';
+  const secondPairs=allowedA?allPairs(allowedA.split(',').map(Number)):[];
+  const allowedB=secondPairs.some(p=>pairValue(p)===b)?b:'';
+  const options=(pairs,current)=>'<option value="">Cütü seçin</option>'+pairs.map(p=>'<option value="'+pairValue(p)+'" '+(pairValue(p)===current?'selected':'')+'>'+p.map(x=>escHtml(x.name)).join(' + ')+'</option>').join('');
+  $('pairControls').innerHTML='<label>Cüt A<select id="forecastPairA">'+options(firstPairs,allowedA)+'</select></label><label>Cüt B<select id="forecastPairB" '+(allowedA?'':'disabled')+'>'+options(secondPairs,allowedB)+'</select></label><button id="pairBtn" '+(allowedA&&allowedB?'':'disabled')+'>Cütləri müqayisə et</button>';
+  const choose=(a,b)=>{PAIRIDS.splice(0,4,...[...a.split(','),...b.split(',')].map(Number));PAIRMSG='';renderInsights()};
+  $('forecastPairA').onchange=e=>choose(e.target.value,'');
+  $('forecastPairB').onchange=e=>choose(allowedA,e.target.value);
   $('pairBtn').onclick=comparePairs;
 }
 function trendFacts(pid){
