@@ -199,13 +199,22 @@ test('AI classification masks known names, caches the plan, recomputes results a
    calls++;const payload=JSON.parse(opts.body);
    assert.equal(url,'https://api.anthropic.com/v1/messages');
    assert.doesNotMatch(payload.messages[0].content,/yusif|natiq|played_at/i);
-   return Response.json({content:[{text:calls===1?'player':'DELETE FROM matches'}]});
+   assert.equal(payload.tool_choice.name,'report');
+   return Response.json({content:[{type:'tool_use',name:'report',input:{kind:calls===1?'player':'DELETE FROM matches'}}]});
  });
- const q='Yusifin göstəricilərini izah et';
+ const q='Yusif barədə məlumat ver';
  assert.equal((await ask(q,{ai:true})).games.length,3);
  db.exec('UPDATE matches SET cancelled=1 WHERE id=1');
  assert.equal((await ask(q,{ai:true})).games.length,2);
  assert.equal(calls,1);
  assert.ok((await ask('Qəribə test sorğusu',{ai:true})).error);
  assert.equal(db.prepare('SELECT count(*) n FROM matches').get().n,4);
+});
+
+test('spoken questions with alternate wording',async()=>{
+ const {api,ask}=askFixture();await api('login',member);
+ assert.equal((await ask('Yusif və Natiq komanda yoldaşı kimi neçə görüş keçiriblər?')).games.length,2);
+ assert.equal((await ask('Yusifin göstəricilərini izah et')).games.length,3);
+ assert.equal((await ask('Ən çox zəfər kimin payına düşüb?')).context.kind,'wins');
+ assert.equal((await ask('Kim ən çox dəfə domino masasına oturub?')).context.kind,'games');
 });
