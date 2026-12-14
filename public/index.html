@@ -98,15 +98,76 @@ svg{width:100%;height:auto}
 #askAnswer strong{font-size:16px}
 #askAnswer div{padding:6px 0;border-bottom:1px solid var(--bd)}
 #askAnswer summary,#askAnswer button{cursor:pointer;padding:10px 4px;margin-top:5px;color:var(--ac);font-weight:600}
+[hidden]{display:none!important}
+:root{--bg:#f4f6fc;--card:white;--fg:#132341;--mut:#526581;--bd:#dde4f1;--ac:#145dd0;--sea:#007865;--rose:#bd2856;--blue:#174ed4;--violet:#713bc3;--amber:#995200;--sky:#006f91}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1426;--card:#152239;--fg:#eef4ff;--mut:#b4c5e1;--bd:#334764;--ac:#8ab9ff;--sea:#65e7c0;--rose:#ff91af;--blue:#8bb6ff;--violet:#c5a6ff;--amber:#ffc35d;--sky:#66dbfa}}
+body{padding-bottom:calc(88px + env(safe-area-inset-bottom));scroll-padding-bottom:100px}
+html{scroll-padding:80px 0 105px}
+main{padding:0 14px 12px}
+.card{border-radius:18px;box-shadow:0 3px 14px #24325808}
+#topBar{display:flex;align-items:center;gap:8px;position:sticky;top:0;z-index:5;padding:calc(9px + env(safe-area-inset-top)) 14px 9px;background:var(--card);border-bottom:1px solid var(--bd);margin:0 -14px 12px}
+#topBar h1{font-size:23px;font-weight:800;letter-spacing:-.9px;display:flex;align-items:center;gap:10px;margin:0 auto 0 0}
+#topBar button,#closeAI{min-height:44px;min-width:44px;display:grid;place-items:center;border:0;background:transparent;font-size:16px;font-weight:750;cursor:pointer}
+#topBar #aiOpen{border-radius:16px;background:color-mix(in srgb,var(--violet) 11%,var(--card));color:var(--violet);padding-inline:15px}
+#topBar svg,#tabs svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
+#topBar h1 svg{width:32px;height:38px;transform:rotate(-24deg);stroke:none}
+#tabs{position:fixed;z-index:9;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,860px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--bd);box-shadow:0 -5px 24px #1023500d;padding:7px 5px calc(7px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:none;border-radius:14px;padding:7px 0;min-height:59px;background:transparent;color:var(--mut);font-size:clamp(11px,3.2vw,14px);font-weight:600;line-height:1.3}
+#tabs button[aria-current],#settingsOpen[aria-pressed=true]{color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,var(--card));font-weight:800}
+#app h2{font-size:17px;color:var(--tone);letter-spacing:-.3px}
+#app #newGame{background:linear-gradient(145deg,color-mix(in srgb,var(--blue) 11%,var(--card)),color-mix(in srgb,var(--sky) 5%,var(--card)));border-color:color-mix(in srgb,var(--blue) 25%,var(--bd))}
+#app #newGame h2{font-size:21px;color:var(--fg)}
+#fm #add,#askGo,#gLogin,#aLogin{background:linear-gradient(115deg,#1859e9,#4935c5);border-radius:12px;color:#fff;box-shadow:0 4px 10px #2356c522}
+#fm label{gap:4px}
+#fm textarea,#fm select{border-radius:11px}
+#fm #add{min-height:50px;margin:0}
+#seasonBar{align-items:center;flex-wrap:nowrap;gap:6px}
+#seasonBar label{max-width:52%}
+#ss{background:transparent;border:none;font-size:14px;font-weight:700;min-height:44px;padding:0;color:var(--fg);width:100%}
+#sub{font-size:12px;text-align:right}
+.scoreLine,.matchMeta{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.matchMeta{color:var(--mut);font-size:12px;margin:0 0 6px}
+.scoreLine{padding:3px 0;font-weight:600;overflow-wrap:anywhere}
+.scoreLine b{font-size:17px;color:var(--sea)}
+.scoreLine.loss b{color:var(--rose)}
+#recent article{border-top:1px solid var(--bd);padding:12px 0}
+#recent p{margin:4px 0;overflow-wrap:anywhere}
+#filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#filters input,#filters select{width:100%;min-width:0;min-height:44px}
+#filters label:first-child{grid-column:1/-1}
+#askModal{background:var(--card);color:var(--fg);border:0;border-radius:20px;width:min(94vw,540px);max-height:85dvh;padding:0;overscroll-behavior:contain}
+#askModal::backdrop{background:#0a183880;backdrop-filter:blur(3px)}
+#askModal header{position:sticky;top:0;z-index:2;background:var(--card);padding:6px 12px 6px 17px;color:var(--violet);font-weight:750;display:flex;align-items:center;justify-content:space-between}
+#askCard{margin:0;border:0}
+#lb [data-p]{text-decoration:underline;text-underline-offset:3px}
+#lb td{padding-block:10px}
+#adm input,#adm select{max-width:100%}
+#adm button{margin:3px 0}
+#loginBox #login label{min-width:0}
+#loginBox input{width:100%}
+@media(max-width:600px){
+ #fm{gap:11px}
+ #fm label:is(.won,.lost),#fm label:nth-child(3){display:grid;grid-template-columns:33% minmax(0,1fr);align-items:center;gap:5px;font-size:13px}
+ #fm label:nth-child(3) select{grid-column:2}
+ #fm select{padding-inline:6px;font-size:16px}
+ #fm label span{gap:4px}
+ #fm label span:before{width:16px;font-size:14px;line-height:16px}
+ #fm textarea{height:46px}
+ #filters label{overflow:hidden}
+ #loginBox #login{display:grid;grid-template-columns:1fr}
+}
+@media(max-width:375px){#fm label:is(.won,.lost),#fm label:nth-child(3){display:flex}}
+@media(min-width:601px){#fm select{display:block}#fm label:nth-child(3) select{width:100%}}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
-<h1>🎲 Domino statistika</h1>
+<h1 id="entryTitle">Domino</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
-<div id="app" hidden>
-<div class="row"><p class="mut sm" id="sub" style="margin:0"></p><label>Dövr<select id="ss"></select></label></div>
-<section class="card" id="newGame"><h2>Yeni oyun</h2><div id="fm"></div><p id="ferr" class="neg sm"></p></section>
+<div id="app" hidden><header id="topBar"><h1><svg viewBox="0 0 32 40" aria-hidden="true"><rect x="4" y="1" width="24" height="38" rx="6" fill="#204ee1"/><path d="M4 20h24" stroke="#fff" stroke-width="2"/><g fill="white"><circle cx="12" cy="8" r="2.3"/><circle cx="20" cy="14" r="2.3"/><circle cx="16" cy="29" r="2.6"/></g></svg>Domino</h1><button id="aiOpen" aria-label="Domino AI" aria-haspopup="dialog">✦ AI</button><button id="settingsOpen" style="--tone:var(--violet)" aria-label="Parametrlər" data-to="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M10 2h4l.7 2.5 2 .9 2.5-1.1 2.4 3.6-1.9 2.1v4l1.9 2.1-2.4 3.6-2.5-1.1-2 .9L14 22h-4l-.7-2.5-2-.9-2.5 1.1-2.4-3.6L4.3 14v-4L2.4 7.9l2.4-3.6 2.5 1.1 2-.9Z"/></svg></button></header><nav id="tabs" aria-label="Əsas menyu"><button data-to="game" style="--tone:var(--blue)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M5 12h14M9.5 6h.1m4.8 2h.1M12 17h.1" stroke-width="2.4"/></svg>Oyun</button><button data-to="ranking" style="--tone:var(--amber)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v6m-5 0h10"/></svg>Reytinq</button><button data-to="player" style="--tone:var(--violet)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.5"/><path d="M4 21a8 6 0 0 1 16 0Z"/></svg>Oyunçu</button><button data-to="pairs" style="--tone:var(--sea)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20a7 5 0 0 1 14 0ZM16 4a4 4 0 0 1 0 8m2 3q4 1 4 5h-3"/></svg>Cütlər</button><button data-to="history" style="--tone:var(--sky)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 1 6M3 5v6h6m3-4v5l4 2"/></svg>Tarixçə</button></nav>
+<div class="row" id="seasonBar"><label><strong id="gameYear"></strong><select id="ss" aria-label="Dövr"></select></label><p class="mut sm" id="sub" style="margin:0"></p></div>
+<div data-page="game"><section class="card" id="newGame"><h2>Yeni oyun</h2><div id="fm"></div><p id="ferr" class="neg sm"></p></section>
 <section class="card" id="recapBox" hidden><h2>📰 Son oyunun icmalı</h2><div id="recapText" aria-live="polite"></div><p id="tgStatus" class="mut sm" aria-live="polite"></p></section>
-<section class="card" id="askCard">
-<details id="askPanel"><summary>✦ Domino AI <span>Statistikadan soruş</span></summary>
+<section class="card" id="lastGame"><h2>Son oyun</h2><div id="lastResult"></div></section></div>
+<dialog id="askModal" aria-labelledby="aiTitle"><header><span id="aiTitle">✦ Domino AI · Statistikadan soruş</span><button id="closeAI" aria-label="Bağla">×</button></header><section class="card" id="askCard">
+<div id="askPanel">
 <form id="askForm">
 <label>Dövr<select id="askPeriod"></select></label>
 <label for="askQ">Sualın</label>
@@ -117,21 +178,24 @@ svg{width:100%;height:auto}
 <button type="submit" id="askGo">Soruş</button>
 </form>
 <div id="askAnswer" aria-live="polite"></div>
-</details>
-</section>
-<section class="card"><h2>Reytinq (adına toxun: profil)</h2><div class="sc"><table id="lb"></table></div>
+</div></section></dialog>
+<div data-page="ranking" hidden><section class="card"><h2>Reytinq (adına toxun: profil)</h2><div class="sc"><table id="lb"></table></div>
 <p class="mut sm" style="margin-bottom:0">Xal: nəticə (1/2/3/4) qalib cütün hər üzvünə +, məğlub cütün hər üzvünə −. Oxlar son oyundan sonra sıralamanın dəyişməsini göstərir. Elo: hamı 1000-dən başlayır, güclü rəqibi məğlub etmək çox, zəifi məğlub etmək az xal verir.</p></section>
-<section class="card"><h2>Oyunçu profili</h2><div id="pf"></div></section>
+<section class="card"><h2>MVP</h2><div id="mv"></div></section>
+<section class="card"><h2>Xalın dəyişməsi</h2><div id="chips"></div><svg id="ch" viewBox="0 0 640 260"></svg></section>
+</div><div data-page="player" hidden><section class="card"><h2>Oyunçu profili</h2><div id="pf"></div></section>
 <section class="card"><h2>🤖 Oyun təhlili</h2>
 <button id="trendBtn">Seçilmiş oyunçunun son oyunları</button> <span id="trendStatus" class="mut sm"></span>
 <p id="trendText" class="sm"></p>
-<h2>Püşkdən çıxan cütlər</h2><div id="pairControls" class="row"></div>
+</section></div><div data-page="pairs" hidden><section class="card"><h2>Püşkdən çıxan cütlər</h2><div id="pairControls" class="row"></div>
 <div id="pairResult" class="sm" aria-live="polite"></div></section>
-<section class="card"><h2>MVP</h2><div id="mv"></div></section>
-<section class="card"><h2>Xalın dəyişməsi</h2><div id="chips"></div><svg id="ch" viewBox="0 0 640 260"></svg></section>
 <section class="card"><h2>Cüt uyğunluğu: birgə qələbə % (≥2 oyun)</h2><div class="sc"><table id="hm"></table></div></section>
-<section class="card"><h2>Son oyunlar</h2><div class="sc" id="recent"></div></section>
-<section class="card"><h2>Admin paneli</h2><div id="adm"></div></section>
+</div>
+<div data-page="history" hidden><section class="card"><h2>Oyun tarixçəsi</h2>
+<div id="filters"><label>Oyunçu<select id="histPlayer"></select></label><label>Tarix<input id="histDate" type="date"></label><button id="clearHistory">Filtri sil</button></div>
+<p class="mut sm" id="histTotal"></p><div id="recent"></div><button id="moreGames">Daha 25 oyun</button></section></div>
+<div data-page="settings" hidden><section class="card"><h2>Hesab</h2><div id="account"></div><p id="logoutErr" role="status"></p></section>
+<section class="card" id="adminCard"><h2>Admin paneli</h2><div id="adm"></div></section></div>
 </div>
 </main>
 <script>
@@ -141,10 +205,10 @@ let ROLE=null,ST=null,sk='pts',on=null,ssn='',PROF=null,IMPMSG='',TRENDMSG='',PA
 async function api(path,opts={}){const r=await fetch('/api'+path,{...opts,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw {status:r.status,msg:j.error||'Sorğu alınmadı'};return j}
 function loginForm(){$('login').innerHTML='<label>Qrup açarı<input id="gk" type="password"></label><button id="gLogin">Giriş</button> <label>Admin açarı<input id="ak" type="password"></label><button id="aLogin">Admin girişi</button>';
 for(const [id,input,role] of [['gLogin','gk','member'],['aLogin','ak','admin']])$(id).onclick=async()=>{try{await api('/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role,key:$(input).value.trim()})});await boot()}catch(e){$('err').textContent=e.msg||'Giriş alınmadı'}}}
-async function boot(){loginForm();try{ROLE=(await api('/whoami')).role;await load();$('app').hidden=false;$('err').textContent='';$('login').innerHTML='<button id="logout">Çıxış</button>';$('logout').onclick=async()=>{try{await api('/logout',{method:'POST'});location.reload()}catch(e){$('err').textContent=e.msg||'Çıxış alınmadı'}}}catch(e){$('app').hidden=true;if(e.status!==401)$('err').textContent=e.msg||'Sayt açıla bilmədi'}}
+async function boot(){loginForm();try{ROLE=(await api('/whoami')).role;await load();$('app').hidden=false;$('err').textContent='';$('loginBox').hidden=$('entryTitle').hidden=true;$('login').replaceChildren();$('adminCard').hidden=ROLE!=='admin';navigate('game');$('account').innerHTML='<button id="logout">Çıxış</button>';$('logout').onclick=async()=>{try{await api('/logout',{method:'POST'});location.reload()}catch(e){$('logoutErr').textContent=e.msg||'Çıxış alınmadı'}}}catch(e){$('app').hidden=true;if(e.status!==401)$('err').textContent=e.msg||'Sayt açıla bilmədi'}}
 async function load(){const next=await api('/state');
 if(ST&&ST.season!==next.season){
- ssn='';PROF=null;on=null;$('recapBox').hidden=true;
+ $('histDate').value='';ssn='';PROF=null;on=null;$('recapBox').hidden=true;
 }
 ST=next;resetAsk();PAIRMSG=TRENDMSG='';render()}
 const col=k=>{const a=activePlayers();return`hsl(${a.findIndex(p=>p.id==k)*47} 65% 50%)`};
@@ -181,7 +245,8 @@ function mvp(ms,kf){const D={};ms.forEach(m=>{const d=kf(m),o=D[d]||(D[d]={});[m
 return Object.entries(D).map(([d,o])=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1])[0];return[d,e[0],e[1]]}).reverse()}
 function render(){
 const A=actMatches(),P=calc(A),L=standings(A),before=standings(orderedMatches(A).slice(0,-1)),beforeRank=new Map(before.map((q,i)=>[q.id,i+1]));
-$('sub').textContent=`${A.length} oyun · ${activePlayers().length} aktiv oyunçu · rol: ${ROLE}`;
+$('gameYear').textContent=ST.season+' mövsümü';
+$('sub').textContent=`${currentPage==='game'?ST.matches.filter(m=>!m.cancelled).length:A.length} oyun · ${activePlayers().length} aktiv oyunçu`;
 $('ss').innerHTML='<option value="">'+ST.season+' mövsümü</option>'+[...new Set(ST.matches.map(m=>mk(m.played_at)))].sort().map(k=>`<option value="${escHtml(k)}" ${k==ssn?'selected':''}>${escHtml(ml(k))}</option>`).join('');
 $('lb').innerHTML='<tr>'+[['','#'],['','Oyunçu'],['g','Oyun'],['w','Q'],['l','M'],['wr','Q%'],['pts','Xal'],['e','Elo'],['','Seriya']].map(([k,t])=>`<th data-k="${k}">${t}</th>`).join('')+'</tr>'+
 L.map((q,i)=>{const old=beforeRank.get(q.id),move=old===undefined?'':old>i+1?'<span class="rank-up" title="Pillə qalxıb" aria-label="Pillə qalxıb">↑</span>':old<i+1?'<span class="rank-down" title="Pillə düşüb" aria-label="Pillə düşüb">↓</span>':'';
@@ -202,7 +267,7 @@ $('pf').innerHTML=`<div class="pselect">${chips}</div>
 <div class="charbox" style="--c:${c}">💬 <b>Xarakteristika</b> <span id="charai" class="mut sm"></span><br><span id="chartext">${escHtml(chr(q,f))}</span></div>
 <p class="mut sm" style="margin:6px 0 0">Partnyor/rəqib: ən azı 2 oyun.</p>`:'<p class="mut">Bu dövrdə oyunu yoxdur.</p>')}
 else $('pf').innerHTML='<p class="mut">Bu mövsümdə hələ oyun yoxdur.</p>';
-if(k0&&P[k0]&&P[k0].g)loadAiChar(k0,P[k0],profStats(k0,A));
+if(currentPage==='player'&&k0&&P[k0]&&P[k0].g)loadAiChar(k0,P[k0],profStats(k0,A));
 const t=(r,h)=>r.length?`<table><tr><th>${h}</th><th>MVP</th><th>Xal</th></tr>${r.map(([d,k,v])=>`<tr><td>${escHtml(h=='Ay'?ml(d):d.slice(5,10))}</td><td>${escHtml(pname(k))}</td><td>${v>0?'+':''}${v}</td></tr>`).join('')}</table>`:'<p class="mut sm">Məlumat yoxdur.</p>';
 $('mv').innerHTML=`<div class="two"><div class="sc"><b>Günün MVP-si</b>${t(mvp(A,m=>m.played_at.slice(0,10)).slice(0,10),'Gün')}</div><div class="sc"><b>Ayın MVP-si</b>${t(mvp(ST.matches.filter(m=>!m.cancelled),m=>mk(m.played_at)),'Ay')}</div></div>`;
 if(!on||!on.size)on=new Set(L.slice(0,4).map(q=>q.id));
@@ -215,7 +280,7 @@ vis.forEach(k=>{s+=`<polyline fill="none" stroke-width="2" stroke="${col(k)}" po
 $('chips').innerHTML=activePlayers().map(p=>`<button class="chip ${on.has(p.id)?'on':''}" data-c="${p.id}" style="--c:${col(p.id)}">${escHtml(p.name)}</button>`).join('');
 const PR=pairs(A),ap=activePlayers();
 $('hm').innerHTML='<tr><th></th>'+ap.map(p=>`<th>${escHtml(p.name.slice(0,3))}</th>`).join('')+'</tr>'+ap.map(a=>`<tr><th>${escHtml(a.name)}</th>`+ap.map(c=>{if(a.id==c.id)return'<td></td>';const u=PR[[a.id,c.id].sort((x,y)=>x-y).join(',')];if(!u||u.g<2)return'<td class="mut">·</td>';const p=u.w/u.g*100;return`<td title="${u.w}/${u.g}" style="background:color-mix(in srgb,${p>=50?'var(--ac)':'var(--bad)'} ${Math.round(Math.abs(p-50)*1.6)}%,transparent)">${Math.round(p)}</td>`}).join('')+'</tr>').join('');
-$('recent').innerHTML='<table><tr><th>Tarix</th><th>Qalib</th><th>Məğlub</th><th>Xal</th><th>Şərh</th></tr>'+[...ST.matches].slice(-15).reverse().map(m=>`<tr class="${m.cancelled?'x':''}"><td>${escHtml(m.played_at.slice(0,16).replace('T',' '))}</td><td>${escHtml(pname(m.w1))}–${escHtml(pname(m.w2))}</td><td>${escHtml(pname(m.l1))}–${escHtml(pname(m.l2))}</td><td>${m.result}</td><td class="cm">${escHtml(m.comment||'')}</td></tr>`).join('')+'</table>';
+refreshLists();
 frm();rAdm();renderInsights()}
 const AICACHE={};
 async function loadAiChar(pid,q,f){
@@ -511,9 +576,62 @@ const skTxt=skipped.length?`<br><b>${skipped.length} sətir keçildi:</b><br>`+s
 setMsg(`Bitdi: ${done} oyun əlavə olundu, ${created.size} yeni oyunçu yaradıldı.${skTxt}`);await load()};
 }
 $('ss').addEventListener('change',e=>{ssn=e.target.value;PAIRMSG=TRENDMSG='';render()});
-$('lb').addEventListener('click',e=>{const d=e.target.dataset;if(d.k){sk=d.k;render()}if(d.p){PROF=+d.p;render();$('pf').scrollIntoView({behavior:'smooth'})}});
-$('pf').addEventListener('click',e=>{const id=e.target.dataset.ps;if(id){PROF=+id;render();$('pf').scrollIntoView({behavior:'smooth'})}});
+$('lb').addEventListener('click',e=>{const d=e.target.dataset;if(d.k){sk=d.k;render()}if(d.p){PROF=+d.p;TRENDMSG='';render();navigate('player')}});
+$('pf').addEventListener('click',e=>{const id=e.target.dataset.ps;if(id){PROF=+id;TRENDMSG='';render();$('pf').scrollIntoView({behavior:'smooth'})}});
 $('chips').addEventListener('click',e=>{const k=e.target.dataset.c;if(k){const kk=+k;on.has(kk)?on.delete(kk):on.add(kk);render()}});
+let currentPage='game',previousPage='game',historyCount=25;
+function navigate(id){
+  if(id==='settings'&&currentPage==='settings')id=previousPage;
+  if(id==='settings')previousPage=currentPage;
+  currentPage=id;
+  for(const section of document.querySelectorAll('[data-page]'))section.hidden=section.dataset.page!==id;
+  for(const button of $('tabs').querySelectorAll('button')){
+    if(button.dataset.to===id)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  $('settingsOpen').setAttribute('aria-pressed',String(id==='settings'));
+  $('app').style.setProperty('--tone',document.querySelector('[data-to="'+id+'"]').style.getPropertyValue('--tone'));
+  $('seasonBar').hidden=id==='settings';
+  $('ss').hidden=id==='game';
+  $('gameYear').hidden=id!=='game';
+  $('sub').textContent=(id==='game'?ST.matches.filter(m=>!m.cancelled).length:actMatches().length)+' oyun · '+activePlayers().length+' aktiv oyunçu';
+  if(id==='history')renderHistory();
+  if(id==='player'&&PROF){
+    const ms=actMatches(),q=calc(ms)[PROF];
+    if(q?.g)loadAiChar(PROF,q,profStats(PROF,ms));
+  }
+  window.scrollTo(0,0);
+}
+for(const b of document.querySelectorAll('[data-to]'))b.onclick=()=>navigate(b.dataset.to);
+$('aiOpen').onclick=()=>{$('askModal').showModal()};
+$('closeAI').onclick=()=>$('askModal').close();
+function gameRow(m){
+ const pair=(a,b)=>escHtml(pname(a))+' + '+escHtml(pname(b));
+ return '<article><div class="matchMeta"><span>'+escHtml(m.played_at.slice(0,16).replace('T',' '))+'</span><span>#'+escHtml(m.id)+(m.cancelled?' · Ləğv edilib':'')+'</span></div>'+
+ '<div class="scoreLine">'+pair(m.w1,m.w2)+'<b>+'+m.result+'</b></div><div class="scoreLine loss">'+pair(m.l1,m.l2)+'<b>−'+m.result+'</b></div>'+
+ (m.comment?'<p class="mut sm">'+escHtml(m.comment)+'</p>':'')+'</article>';
+}
+function refreshLists(){
+ const latest=orderedMatches(ST.matches.filter(m=>!m.cancelled)).at(-1);
+ $('lastGame').hidden=!latest;
+ $('lastResult').innerHTML=latest?gameRow(latest):'';
+ const input=$('histPlayer'),old=input.value;
+ input.replaceChildren(new Option('Bütün oyunçular',''));
+ for(const p of ST.players)input.add(new Option(p.name,p.id));
+ input.value=old;if(input.selectedIndex<0)input.selectedIndex=0;
+ renderHistory();
+}
+function renderHistory(){
+ const pid=Number($('histPlayer').value),date=$('histDate').value;
+ const rows=orderedMatches(ST.matches.filter(m=>(!ssn||mk(m.played_at)===ssn)&&(!date||m.played_at.slice(0,10)===date)&&(!pid||[m.w1,m.w2,m.l1,m.l2].includes(pid)))).reverse();
+ $('histTotal').textContent=rows.length+' qeyd · '+rows.filter(m=>!m.cancelled).length+' aktiv oyun';
+ $('recent').innerHTML=rows.slice(0,historyCount).map(gameRow).join('')||'<p>Uyğun oyun tapılmadı.</p>';
+ $('moreGames').hidden=rows.length<=historyCount;
+}
+for(const id of ['histPlayer','histDate'])$(id).onchange=()=>{historyCount=25;renderHistory()};
+$('moreGames').onclick=()=>{historyCount+=25;renderHistory()};
+$('clearHistory').onclick=()=>{$('histPlayer').value='';$('histDate').value='';historyCount=25;renderHistory()};
+
 let askPrevious=null,askRun=0;
 function resetAsk(){
   askRun++;askPrevious=null;$('askAnswer').replaceChildren();$('askGo').disabled=false;

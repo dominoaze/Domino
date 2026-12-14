@@ -29,7 +29,36 @@ with sync_playwright() as pw:
   print(width,errors,p.evaluate('document.documentElement.scrollWidth'),flush=True)
   assert '2026' not in p.inner_text('#ss') and '2026' not in p.inner_text('#recent')
   assert '7 oyun' in p.inner_text('#sub')
-  p.tap('#askPanel summary')
+  p.wait_for_selector('#wp')
+  assert p.locator('#tabs button').count()==5
+  assert p.locator('[data-page]:visible').count()==1
+  assert p.locator('#lastResult').is_visible()
+  p.fill('#cm','Qaralama')
+  p.select_option('#wp','1,2')
+  for tab in ['ranking','player','pairs','history','game']:
+   p.tap('[data-to="'+tab+'"]')
+   assert p.locator('[data-page]:visible').count()==1
+   assert p.locator('[data-page="'+tab+'"]').is_visible()
+   assert p.evaluate('document.documentElement.scrollWidth')<=width
+   p.tap('#aiOpen')
+   assert p.locator('#askModal').is_visible()
+   p.tap('#closeAI')
+  assert p.input_value('#cm')=='Qaralama' and p.input_value('#wp')=='1,2'
+  p.tap('[data-to=ranking]')
+  p.tap('#lb [data-p="1"]')
+  assert p.locator('#pf').is_visible()
+  p.tap('[data-to=history]')
+  p.select_option('#histPlayer','1')
+  assert p.locator('#recent article').count()==7
+  p.fill('#histDate','2027-01-02')
+  assert p.locator('#recent article').count()==0
+  p.tap('#clearHistory')
+  assert p.locator('#recent article').count()==7
+  p.tap('#settingsOpen')
+  assert p.locator('#adminCard').is_visible()
+  p.tap('#settingsOpen')
+  assert p.locator('#recent').is_visible()
+  p.tap('#aiOpen')
   p.tap('#askExamples button:first-child')
   p.tap('#askGo')
   p.wait_for_selector('#askAnswer strong')
@@ -39,7 +68,8 @@ with sync_playwright() as pw:
   assert p.evaluate('document.documentElement.scrollWidth')<=width
   p.tap('#askAnswer summary')
   assert '#2' in p.inner_text('#askAnswer')
-  p.tap('#askPanel summary')
+  p.tap('#closeAI')
+  p.tap('[data-to=pairs]')
   p.select_option('#forecastPairA','1,2')
   p.select_option('#forecastPairB','3,4')
   p.tap('#pairBtn')
@@ -52,6 +82,7 @@ with sync_playwright() as pw:
   assert p.locator('#resetData').is_hidden()
   p.select_option('#ss','2027-01')
   assert not p.inner_text('#pairResult') and not errors,errors
+  p.tap('[data-to=game]')
   p.select_option('#wp','1,2')
   p.select_option('#lp','3,4')
   p.select_option('#r','4')
@@ -68,6 +99,7 @@ with sync_playwright() as pw:
  p.wait_for_selector('#wp')
  assert '0 oyun' in p.inner_text('#sub') and '2026' not in p.inner_text('#app')
  assert p.locator('#lb tr').count()==1
+ p.tap('[data-to=pairs]')
  p.select_option('#forecastPairA','1,2')
  p.select_option('#forecastPairB','3,4')
  p.tap('#pairBtn')
