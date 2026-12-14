@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {snapshot,locked} from '../src/backup.js';
+import {snapshot} from '../src/backup.js';
 import {restore} from '../scripts/restore.mjs';
 import worker from '../src/index.js';
 const schema=readFileSync('test/league.sql','utf8');
@@ -40,7 +40,6 @@ test('retry and intentional repeat',async()=>{
 });
 test('permissions',async()=>{const {api}=setup();assert.equal((await api('matches',score)).status,401);await api('login',member);assert.equal((await api('admin/backup',{})).status,403)});
 test('health',async()=>assert.equal((await setup().api('health')).status,200));
-test('Baku cutoff',()=>{assert.equal(locked(Date.parse('2026-12-31T19:59:59Z')),false);assert.equal(locked(Date.parse('2026-12-31T20:00:00Z')),true)});
 test('D1 roundtrip',async()=>{
  const {api,db,env}=setup();await api('login',member);await api('matches',score);
  const data=await snapshot(env);const clone=new DatabaseSync(':memory:');clone.exec(schema);restore(clone,data);
@@ -96,11 +95,53 @@ test('post-cutoff reset denied',async t=>{
  assert.equal((await api('admin/reset',{confirm:'SIFIRLA',key:'a'})).status,403);
  assert.equal(db.prepare('SELECT count(*) n FROM players').get().n,5);
 });
-test('pre-cutoff reset preserves copy',async t=>{
+test('archive survives December reset request',async t=>{
  const {api,db}=setup();
  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-30T12:00:00+04:00')});
  await api('login',{role:'admin',key:'a'});
- assert.equal((await api('admin/reset',{confirm:'SIFIRLA',key:'a'})).status,200);
- assert.equal(db.prepare('SELECT count(*) n FROM players').get().n,0);
- assert.equal(JSON.parse(db.prepare('SELECT body FROM league_snapshots').get().body).tables.players.length,5);
+ assert.equal((await api('admin/reset',{confirm:'SIFIRLA',key:'a'})).status,403);
+ assert.equal(db.prepare('SELECT count(*) n FROM players').get().n,5);
+});
+test('Baku season switches without losing archive or blocking first identical result',async t=>{
+ const {api,db}=setup();
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-31T19:59:59Z')});
+ db.exec("INSERT INTO matches(w1,w2,l1,l2,result,played_at,comment) VALUES(1,2,3,4,4,'2026-12-31 23:59:59','private')");
+ await api('login',{role:'admin',key:'a'});
+ const state=async()=>await (await api('state')).json();
+ assert.equal((await state()).matches.length,1);
+ t.mock.timers.tick(1000);
+ const data=await state();
+ assert.equal(data.season,2027);
+ assert.equal(data.matches.length,0);
+ assert.equal(data.lastId,1);
+ assert.equal(data.history.length,1);
+ assert.equal(data.history[0].comment,undefined);
+ assert.equal((await api('matches',{...score,lastId:1,season:2026})).status,412);
+ assert.equal((await api('matches',{...score,lastId:1,season:2027})).status,201);
+});
+const forecast=new Function('history','matches','season',`
+ const ST={players:[1,2,3,4].map(id=>({id,name:String(id)})),season,history,matches},ssn='';
+ ${slice('const mk=', 'function standings')}
+ ${slice('const orderedMatches=', '\n')}
+ ${slice('function pregameFacts','async function comparePairs')}
+ return leagueForecast([1,2,3,4]);
+`);
+const past=Array(11).fill({...a,played_at:'2026-06-01'});
+for(const [n,w] of [[0,100],[1,70],[3,70],[4,50],[7,50],[8,30],[15,30],[16,20],[25,20],[26,10]])test('history weight '+n,()=>{
+ const m=forecast(past,Array(n).fill(b),2027);
+ assert.equal(m.historyWeight,w);
+ assert.equal(m.years[0].headToHeadGames,n);
+ assert.equal(m.years[1].headToHeadGames,11);
+ assert.equal(m.years[0].teams[0].averageElo,run(Array(n).fill(b)).p[1].e);
+ assert.equal(m.enough,true);
+});
+test('2028 rolls independently',()=>{
+ const m=forecast([...past,b],[],2028);
+ assert.deepEqual(m.years.map(y=>y.year),[2028,2027,2026]);
+ assert.equal(m.years[0].teams[0].averageElo,1000);
+});
+test('no archive and no games',()=>assert.equal(forecast([],[],2027).enough,false));
+test('archive cannot include cancelled or different pair',()=>{
+ const m=forecast([{...past[0],cancelled:1},{...past[0],w2:3,l1:2}],[],2027);
+ assert.equal(m.years[1].headToHeadGames,0);
 });
