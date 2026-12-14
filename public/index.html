@@ -44,6 +44,19 @@ svg{width:100%;height:auto}
 @media(prefers-color-scheme:dark){.recap-winners{--recap-color:#86efac}.recap-losers{--recap-color:#93c5fd}}
 .pair-ai{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .pair-ai p{margin:.35rem 0;white-space:pre-wrap;line-height:1.5}
+@media(max-width:600px){
+  .card,.row>*{min-width:0;max-width:100%}
+  select,input:not([type=checkbox]),textarea,button{font-size:16px;min-height:46px;max-width:100%;touch-action:manipulation}
+  #pairControls,#fm .row{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  #pairControls label,#pairControls select,#pairBtn,#fm select,#fm textarea,#add{display:block;width:100%;min-width:0}
+  #add,#pairBtn{font-weight:700;margin-top:6px}
+  #pairResult{font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+  #pairResult summary{padding:12px 0;cursor:pointer}
+  #pairResult ol{padding-left:24px;max-height:42vh;overflow:auto}
+  #pairResult li{padding:6px 0;border-bottom:1px solid var(--bd)}
+  .sc{overscroll-behavior-x:contain}
+  main{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1>🎲 Domino statistika</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
@@ -74,13 +87,13 @@ async function api(path,opts={}){const r=await fetch('/api'+path,{...opts,creden
 function loginForm(){$('login').innerHTML='<label>Qrup açarı<input id="gk" type="password"></label><button id="gLogin">Giriş</button> <label>Admin açarı<input id="ak" type="password"></label><button id="aLogin">Admin girişi</button>';
 for(const [id,input,role] of [['gLogin','gk','member'],['aLogin','ak','admin']])$(id).onclick=async()=>{try{await api('/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role,key:$(input).value.trim()})});await boot()}catch(e){$('err').textContent=e.msg||'Giriş alınmadı'}}}
 async function boot(){loginForm();try{ROLE=(await api('/whoami')).role;await load();$('app').hidden=false;$('err').textContent='';$('login').innerHTML='<button id="logout">Çıxış</button>';$('logout').onclick=async()=>{try{await api('/logout',{method:'POST'});location.reload()}catch(e){$('err').textContent=e.msg||'Çıxış alınmadı'}}}catch(e){$('app').hidden=true;if(e.status!==401)$('err').textContent=e.msg||'Sayt açıla bilmədi'}}
-async function load(){ST=await api('/state');render()}
+async function load(){ST=await api('/state');PAIRMSG=TRENDMSG='';render()}
 const col=k=>{const a=activePlayers();return`hsl(${a.findIndex(p=>p.id==k)*47} 65% 50%)`};
 const mk=d=>d.slice(0,7),ml=k=>AZ[+k.slice(5,7)-1]+' '+k.slice(0,4);
 function activePlayers(){return ST.players.filter(p=>!p.archived)}
 function pname(id){const p=ST.players.find(x=>x.id==id);return p?p.name:'?'}
 function actMatches(){return ST.matches.filter(m=>!m.cancelled&&(!ssn||mk(m.played_at)==ssn))}
-function calc(ms){const P={};ST.players.forEach(p=>P[p.id]={...p,g:0,w:0,l:0,pts:0,s:0,bw:0,ms:0,ls:0,e:1000});
+function calc(ms){ms=orderedMatches(ms.filter(m=>!m.cancelled));const P={};ST.players.forEach(p=>P[p.id]={...p,g:0,w:0,l:0,pts:0,s:0,bw:0,ms:0,ls:0,e:1000});
 ms.forEach(m=>{const rw=(P[m.w1].e+P[m.w2].e)/2,rl=(P[m.l1].e+P[m.l2].e)/2,d=20/(1+10**((rw-rl)/400));
 [[[m.w1,m.w2],1],[[m.l1,m.l2],-1]].forEach(([t,sg])=>t.forEach(id=>{const q=P[id];if(!q)return;q.g++;q.e+=sg*d;if(sg>0){q.w++;q.s=q.s>0?q.s+1:1;q.ms=Math.max(q.ms,q.s);if(m.result>1)q.bw++}else{q.l++;q.s=q.s<0?q.s-1:-1;q.ls=Math.max(q.ls,-q.s)}q.pts+=sg*m.result}))});
 Object.values(P).forEach(q=>q.e=Math.round(q.e));return P}
@@ -159,7 +172,7 @@ if(PROF!==pid)return;
 AICACHE[key]=r.text;const el=$('chartext');if(el)el.textContent=r.text;const b=$('charai');if(b)b.textContent='🤖 AI'}catch(e){}}
 const PAIRIDS=[];
 const escHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const orderedMatches=ms=>[...ms].sort((a,b)=>String(a.played_at).localeCompare(String(b.played_at))||(a.id||0)-(b.id||0));
+const orderedMatches=ms=>[...ms].sort((a,b)=>String(a.played_at??"~").replace("T"," ").localeCompare(String(b.played_at??"~").replace("T"," "))||(a.id||0)-(b.id||0));
 function renderInsights(){
   ++pregameRun;
   $('trendText').textContent=TRENDMSG;
@@ -191,7 +204,7 @@ function trendFacts(pid){
     currentStreak:q.s>0?`${q.s} qələbə`:`${-q.s} məğlubiyyət`};
 }
 async function requestInsight(kind,facts,matchId){
-  const result=await api('/insights',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,facts,matchId})});
+  const result=await api('/insights',{...(kind==='pregame'?{signal:AbortSignal.timeout(15000)}:{}),method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,facts,matchId})});
   return kind==='recap'?result:result.text;
 }
 async function showTrend(){
@@ -203,18 +216,21 @@ async function showTrend(){
   finally{$('trendBtn').disabled=false;$('trendStatus').textContent=''}
 }
 let pregameRun=0;
-function pregameFacts(ids, ms){
+function pregameFacts(ids, ms, counted=[]){
   const [a,b,c,d]=ids,P=calc(ms);
   const matches=(x,y,u,v)=>(x===u&&y===v)||(x===v&&y===u);
   const wins=[0,0], points=[0,0];
   for(const m of ms){
-    if(matches(m.w1,m.w2,a,b)&&matches(m.l1,m.l2,c,d)){wins[0]++;points[0]+=Number(m.result)||0}
-    if(matches(m.w1,m.w2,c,d)&&matches(m.l1,m.l2,a,b)){wins[1]++;points[1]+=Number(m.result)||0}
+    if(matches(m.w1,m.w2,a,b)&&matches(m.l1,m.l2,c,d)){wins[0]++;points[0]+=Number(m.result)||0;counted.push(m)}
+    if(matches(m.w1,m.w2,c,d)&&matches(m.l1,m.l2,a,b)){wins[1]++;points[1]+=Number(m.result)||0;counted.push(m)}
   }
   const teams=[[a,b],[c,d]].map(([x,y],i)=>{
     const together=pairHistory(x,y,ms);
+    const recent=ms.filter(m=>[m.w1,m.w2,m.l1,m.l2].includes(x)&&[m.w1,m.w2,m.l1,m.l2].includes(y)&&
+      ([m.w1,m.w2].includes(x)===[m.w1,m.w2].includes(y))).slice(-5);
+    const form=pairHistory(x,y,recent);
     return {players:[x,y].map(id=>({name:pname(id),games:P[id].g,wins:P[id].w})),
-      gamesTogether:together.games,winsTogether:together.wins,headToHeadWins:wins[i],headToHeadPoints:points[i],
+      lastFiveTogether:form,gamesTogether:together.games,winsTogether:together.wins,headToHeadWins:wins[i],headToHeadPoints:points[i],
       averageElo:Math.round((P[x].e+P[y].e)/2)};
   });
   const enough=ids.every(id=>P[id].g>=5), gap=teams[0].averageElo-teams[1].averageElo;
@@ -226,17 +242,20 @@ function pairHistory(a,b,ms){const x=ms.filter(m=>(m.w1===a&&m.w2===b)||(m.w1===
 async function comparePairs(){
   const box=$('pairResult'),button=$('pairBtn'),ids=Array.from({length:4},(_,i)=>PAIRIDS[i]);
   if(ids.some(id=>!id||!activePlayers().some(p=>p.id===id))||new Set(ids).size!==4){box.textContent='Püşkdən çıxan 4 fərqli oyunçunu seçin.';return}
-  const run=++pregameRun,f=pregameFacts(ids,orderedMatches(actMatches()));
+  const run=++pregameRun,counted=[],f=pregameFacts(ids,orderedMatches(actMatches()),counted);
   const [a,b]=f.teams;
   const label=t=>escHtml(t.players.map(p=>p.name).join(' + '));
-  const summary='<p><b>Orta Elo:</b> '+label(a)+' — '+a.averageElo+'; '+label(b)+' — '+b.averageElo+'.</p>'+
+  const summary='<p><b>Proqnoz</b> · '+escHtml(f.forecast)+'</p><p><b>Orta Elo:</b> '+label(a)+' — '+a.averageElo+'; '+label(b)+' — '+b.averageElo+'.</p>'+
     '<p><b>Üz-üzə oyun sayı:</b> '+f.headToHeadGames+' oyun. '+(f.headToHeadGames?'Qələbə hesabı '+a.headToHeadWins+'–'+b.headToHeadWins+'; nəticə xalları '+a.headToHeadPoints+'–'+b.headToHeadPoints+'.':'Bu cütlər əvvəllər qarşılaşmayıb.')+'</p>';
-  PAIRMSG=summary;box.innerHTML=summary+'<p>AI proqnozu hazırlanır…</p>';button.disabled=true;
+  // Detailed match records stay in the browser; only aggregate facts go to AI.
+  const records='<p>Son 5 birgə oyunda qələbə · A '+a.lastFiveTogether.wins+'/'+a.lastFiveTogether.games+' · B '+b.lastFiveTogether.wins+'/'+b.lastFiveTogether.games+'</p><p class="mut sm">Dövr: '+escHtml(f.period)+'</p>'+(counted.length?'<details><summary>Hesaba daxil olan oyunlar ('+counted.length+')</summary><ol>'+[...counted].reverse().map(m=>'<li>#'+escHtml(m.id)+' · '+escHtml(m.played_at)+' · Qalib: '+escHtml(pname(m.w1)+' + '+pname(m.w2))+' · Xal: '+escHtml(m.result)+'</li>').join('')+'</ol></details>':'');
+  PAIRMSG=summary+records;box.innerHTML=PAIRMSG+'<p>AI proqnozu hazırlanır…</p>';button.disabled=true;
   try{
-    const text=await requestInsight('pregame',{...f,displayPreference:'Maksimum 35 söz yaz: bir qısa nəticə və yalnız əsas varsa hər cütə bir qısa qeyd. Cədvəl, Elo balı, faiz və oyun saylarını təkrarlama.'});
-    if(run===pregameRun){PAIRMSG=summary+'<div class="pair-ai"><b>AI fikri</b><p>'+escHtml(text)+'</p></div>';box.innerHTML=PAIRMSG}
+    if(!f.teams.flatMap(t=>t.players).every(p=>p.games>=5)){box.innerHTML=PAIRMSG;return}
+    const text=await requestInsight('pregame',{teams:f.teams,headToHeadGames:f.headToHeadGames,period:f.period,forecast:f.forecast,displayPreference:'Maksimum 35 söz yaz: bir qısa nəticə və yalnız əsas varsa hər cütə bir qısa qeyd. Cədvəl, Elo balı, faiz və oyun saylarını təkrarlama.'});
+    if(run===pregameRun){PAIRMSG=summary+records+'<div class="pair-ai"><b>AI fikri</b><p>'+escHtml(text)+'</p></div>';box.innerHTML=PAIRMSG}
   }catch(e){
-    if(run===pregameRun){const text=f.forecast+' AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası');PAIRMSG=summary+'<p>'+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
+    if(run===pregameRun){const text=f.forecast+' AI qeydi alınmadı: '+(e.msg||'şəbəkə xətası');PAIRMSG=summary+records+'<p>'+escHtml(text)+'</p>';box.innerHTML=PAIRMSG}
   }finally{if(run===pregameRun)button.disabled=false}
 }
 function showRecap(winners,losers){
@@ -289,10 +308,13 @@ $('fm').innerHTML=`<label>Qalib cütü *<select id="wp" required><option value="
 $('wp').onchange=()=>frm();
 $('add').onclick=async()=>{$('ferr').textContent='';
 if(!$('wp').value||!$('lp').value||!$('r').value){$('ferr').textContent='Qalib cütünü, uduzan cütünü və nəticəni seçin';return}
+const lastId=ST.matches.reduce((max,m)=>m.cancelled?max:Math.max(max,m.id),0);
+const submit=$('add');if(submit.disabled)return;submit.disabled=true;submit.textContent='Yazılır…';
 const w=$('wp').value.split(',').map(Number),l=$('lp').value.split(',').map(Number),r=+$('r').value,comment=$('cm').value.trim()||undefined;
-try{const saved=await api('/matches',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({w,l,r,comment})});await afterMatch(w,l,r,comment,saved.id)}
-catch(e){if(e.status===409){if(confirm('Bu oyun artıq son oyun kimi qeyd olunub. Yenə də əlavə edilsin?')){try{const saved=await api('/matches',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({w,l,r,comment,confirm:true})});await afterMatch(w,l,r,comment,saved.id)}catch(e2){$('ferr').textContent=e2.msg}}}
-else $('ferr').textContent=e.msg}}}
+try{const saved=await api('/matches',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lastId,w,l,r,comment})});await afterMatch(w,l,r,comment,saved.id)}
+catch(e){if(e.status===412){await load();$('ferr').textContent=e.msg;return}if(e.status===409){if(confirm('Bu oyun artıq son oyun kimi qeyd olunub. Yenə də əlavə edilsin?')){try{const saved=await api('/matches',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lastId,w,l,r,comment,confirm:true})});await afterMatch(w,l,r,comment,saved.id)}catch(e2){if(e2.status===412)await load();$('ferr').textContent=e2.msg||'Son nəticəni yoxlayın.'}}}
+else $('ferr').textContent=e.msg||'Əlaqə kəsildi. Yenidən göndərməzdən əvvəl son oyunu yoxlayın.'}
+finally{submit.disabled=false;submit.textContent='Əlavə et'}}}
 function parseCSV(text){text=text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n');
 const head0=text.split('\n')[0]||'';
 const delim=(head0.match(/\t/g)||[]).length>=(head0.match(/,/g)||[]).length&&(head0.match(/\t/g)||[]).length>=(head0.match(/;/g)||[]).length?'\t':((head0.match(/;/g)||[]).length>(head0.match(/,/g)||[]).length?';':',');
@@ -323,19 +345,20 @@ return parseCSV(await file.text())}
 function rAdm(){if(ROLE!=='admin'){$('adm').innerHTML='<p class="mut sm">Yalnız admin görə bilər.</p>';return}
 $('adm').innerHTML=`<p><input id="npName" placeholder="Yeni oyunçu adı"><button id="npAdd">Əlavə et</button>
 &nbsp; <select id="dp">${activePlayers().map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('')}</select><button id="dpDel">Sil/arxivlə</button>
-&nbsp; <button id="csv">CSV yüklə</button> <button id="logbtn">Tarixçə</button> <button id="resetData" style="color:var(--bad)">Bütün məlumatları sıfırla</button><dialog id="resetDialog"><form id="resetForm"><h3>Bütün məlumatları sıfırla</h3><p>Oyunçular, oyunlar, statistika, saxlanmış icmallar və tarixçə silinəcək. Bu əməliyyatı geri qaytarmaq olmur.</p><label>Təsdiq üçün SIFIRLA yaz<input id="resetConfirm" required autocomplete="off"></label><label>Admin açarı<input id="resetKey" type="password" required autocomplete="current-password"></label><p id="resetError" role="alert"></p><button type="button" id="resetCancel">İmtina</button> <button type="submit" id="resetSubmit">Birdəfəlik sil</button></form></dialog>
+&nbsp; <button id="backupNow">Tam ehtiyat nüsxə</button> <button id="csv">CSV yüklə</button> <button id="logbtn">Tarixçə</button> <button id="resetData" style="color:var(--bad)">Bütün məlumatları sıfırla</button><dialog id="resetDialog"><form id="resetForm"><h3>Bütün məlumatları sıfırla</h3><p>Oyunçular, oyunlar, statistika, saxlanmış icmallar və tarixçə silinəcək. Bu əməliyyatı geri qaytarmaq olmur.</p><label>Təsdiq üçün SIFIRLA yaz<input id="resetConfirm" required autocomplete="off"></label><label>Admin açarı<input id="resetKey" type="password" required autocomplete="current-password"></label><p id="resetError" role="alert"></p><button type="button" id="resetCancel">İmtina</button> <button type="submit" id="resetSubmit">Birdəfəlik sil</button></form></dialog>
 &nbsp; <button id="tgPrepare">1. Botu hazırla</button> <button id="tgConnect">2. Qrupu qoş</button> <button id="tgTest">3. Telegramı yoxla</button>
 </p>
 <p id="tgTestStatus" class="mut sm"></p>
 <div class="sc"><table><tr><th>Oyun</th><th>Tarix</th><th>Qaliblər</th><th>Məğlublar</th><th>Xal</th><th>Əməliyyat</th></tr>${[...ST.matches].slice(-100).reverse().map(m=>`<tr class="${m.cancelled?'x':''}"><td>#${m.id}</td><td>${escHtml(m.played_at.slice(0,16).replace('T',' '))}</td><td>${escHtml(pname(m.w1))}–${escHtml(pname(m.w2))}</td><td>${escHtml(pname(m.l1))}–${escHtml(pname(m.l2))}</td><td>${m.result}</td><td><button data-edit="${m.id}">Düzəlt</button> <button data-c="${m.id}" data-v="${m.cancelled?0:1}">${m.cancelled?'Bərpa':'Ləğv et'}</button></td></tr>`).join('')}</table></div>
 <div id="matchEditor"></div>
-<div id="logbox"></div>
+<p id="backupStatus" class="sm"></p><div id="logbox"></div>
 <h3 style="font-size:14px">Toplu idxal (Excel .xlsx və ya CSV)</h3>
 <p class="mut sm">Sütunlar (baş sətirdə, kiçik hərflə): <b>w1,w2,l1,l2,result</b> məcburi, <b>played_at</b> (məs: 2026-01-05 10:00:00) və <b>comment</b> könüllü. w1/w2 = qalib cütü, l1/l2 = məğlub cütü, oyunçu adları mətn kimi.</p>
 <input type="file" id="impFile" accept=".xlsx,.xls,.csv"> <button id="impBtn">İdxal et</button>
 <p id="impStatus" class="sm">${IMPMSG}</p>`;
 $('npAdd').onclick=async()=>{try{await api('/admin/players',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:$('npName').value})});await load()}catch(e){alert(e.msg)}};
 $('dpDel').onclick=async()=>{try{await api('/admin/players/'+$('dp').value,{method:'DELETE'});await load()}catch(e){alert(e.msg)}};
+$('resetData').hidden=!!ST.resetLocked;
 $('resetData').onclick=()=>{$('resetForm').reset();$('resetError').textContent='';$('resetDialog').showModal()};
 $('resetCancel').onclick=()=>$('resetDialog').close();
 $('resetDialog').addEventListener('close',()=>$('resetForm').reset());
@@ -346,6 +369,21 @@ $('resetForm').onsubmit=async e=>{
   submit.disabled=true;$('resetError').textContent='';
   try{await api('/admin/reset',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({confirm,key})});location.reload()}
   catch(err){$('resetError').textContent=err.msg||'Sıfırlama alınmadı';submit.disabled=false}
+};
+const backupStatus=$('backupStatus');
+const refreshBackup=()=>api('/admin/backup-status').then(info=>{
+  backupStatus.textContent=info?.at?'Son yoxlanmış nüsxə · '+new Date(info.at).toLocaleString('az-AZ',{timeZone:'Asia/Baku'})+' · '+(info.destination==='R2'?'R2':'D1 (eyni bazada)'):'Hələ təsdiqlənmiş nüsxə yoxdur.';
+}).catch(()=>{backupStatus.textContent='Ehtiyat nüsxənin vaxtı yoxlanmadı.'});
+refreshBackup();
+$('backupNow').onclick=async e=>{
+  const btn=e.currentTarget;btn.disabled=true;
+  try{
+    const data=await api('/admin/backup',{method:'POST'});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+    link.download='domino-'+data.at.slice(0,10)+'.json';link.click();refreshBackup();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }catch{alert('Ehtiyat nüsxə hazır olmadı.')}finally{btn.disabled=false}
 };
 $('csv').onclick=()=>{fetch('/api/admin/export.csv').then(r=>{if(!r.ok)throw Error('CSV yüklənmədi');return r.blob()}).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='domino-oyunlar.csv';a.click()})};
 $('logbtn').onclick=async()=>{const l=await api('/admin/log');$('logbox').innerHTML='<ul class="sm">'+l.map(x=>`<li>${escHtml(x.at.slice(0,16).replace('T',' '))} — ${escHtml(x.action)}: ${escHtml(x.detail||'')}</li>`).join('')+'</ul>'};
@@ -380,7 +418,7 @@ catch(e){setMsg(`Xəta (sətir ${i+1} ətrafında): ${escHtml(e.msg)}. ${done} o
 const skTxt=skipped.length?`<br><b>${skipped.length} sətir keçildi:</b><br>`+skipped.slice(0,30).map(x=>`sətir ${x.row}: ${escHtml(x.reason)}`).join('<br>')+(skipped.length>30?`<br>... və daha ${skipped.length-30} sətir`:''):'';
 setMsg(`Bitdi: ${done} oyun əlavə olundu, ${created.size} yeni oyunçu yaradıldı.${skTxt}`);await load()};
 }
-$('ss').addEventListener('change',e=>{ssn=e.target.value;render()});
+$('ss').addEventListener('change',e=>{ssn=e.target.value;PAIRMSG=TRENDMSG='';render()});
 $('lb').addEventListener('click',e=>{const d=e.target.dataset;if(d.k){sk=d.k;render()}if(d.p){PROF=+d.p;render();$('pf').scrollIntoView({behavior:'smooth'})}});
 $('pf').addEventListener('click',e=>{const id=e.target.dataset.ps;if(id){PROF=+id;render();$('pf').scrollIntoView({behavior:'smooth'})}});
 $('chips').addEventListener('click',e=>{const k=e.target.dataset.c;if(k){const kk=+k;on.has(kk)?on.delete(kk):on.add(kk);render()}});
