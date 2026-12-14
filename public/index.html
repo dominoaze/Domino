@@ -57,12 +57,34 @@ svg{width:100%;height:auto}
   .sc{overscroll-behavior-x:contain}
   main{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 }
+#newGame{background:#eaf4ff;border-color:#bfd8f1;--ink:#183a60;--field:#fff;--line:#bfd2e6}
+#newGame h2{font-size:18px;color:var(--ink);margin-bottom:10px}
+#fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#fm label{min-width:0;gap:5px;color:var(--ink);font-size:14px;font-weight:650}
+#fm select,#fm textarea{width:100%;min-width:0;font-size:16px;font-weight:400;min-height:48px;background:var(--field);border-color:var(--line);padding:10px}
+#fm textarea{height:48px}
+#fm .won{--tone:#086044;--field:#edfff5;--line:#68bb96}
+#fm .lost{--tone:#992842;--field:#fff2f3;--line:#e69aaa}
+#fm span{display:flex;align-items:center;gap:6px;color:var(--tone)}
+#fm span:before{content:'+';background:var(--tone);color:var(--field);border-radius:50%;width:19px;text-align:center;font:700 17px/19px system-ui}
+#fm .lost span:before{content:'−'}
+#fm :is(.won,.lost) select{color:var(--tone);border-left-width:4px;font-weight:600}
+#fm :focus-visible{outline:3px solid #3575bd;outline-offset:2px}
+#fm #add{grid-column:1/-1;background:#185898;color:white;font-size:16px;font-weight:650;min-height:48px;margin:0}
+#fm #add:disabled{opacity:.65}
+#ferr:empty{display:none}
+@media(max-width:600px){#fm{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(prefers-color-scheme:dark){
+ #newGame{background:#15283b;border-color:#365471;--ink:#deeeff;--field:#18212b;--line:#526a80}
+ #fm .won{--tone:#90f3c3;--field:#0f352c;--line:#4aa98a}
+ #fm .lost{--tone:#ffb5c1;--field:#41232e;--line:#cc778c}
+}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1>🎲 Domino statistika</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
 <div id="app" hidden>
 <div class="row"><p class="mut sm" id="sub" style="margin:0"></p><label>Dövr<select id="ss"></select></label></div>
-<section class="card"><h2>Yeni oyun</h2><div id="fm"></div><p id="ferr" class="neg sm"></p></section>
+<section class="card" id="newGame"><h2>Yeni oyun</h2><div id="fm"></div><p id="ferr" class="neg sm"></p></section>
 <section class="card" id="recapBox" hidden><h2>📰 Son oyunun icmalı</h2><div id="recapText" aria-live="polite"></div><p id="tgStatus" class="mut sm" aria-live="polite"></p></section>
 <section class="card"><h2>Reytinq (adına toxun: profil)</h2><div class="sc"><table id="lb"></table></div>
 <p class="mut sm" style="margin-bottom:0">Xal: nəticə (1/2/3/4) qalib cütün hər üzvünə +, məğlub cütün hər üzvünə −. Oxlar son oyundan sonra sıralamanın dəyişməsini göstərir. Elo: hamı 1000-dən başlayır, güclü rəqibi məğlub etmək çox, zəifi məğlub etmək az xal verir.</p></section>
@@ -300,8 +322,8 @@ function allPairs(exclude=[]){const a=activePlayers().filter(p=>!exclude.include
 function frm(clear=false){const wv=clear?'':$('wp')?.value||'',lv=clear?'':$('lp')?.value||'',rv=clear?'':$('r')?.value||'',cmv=clear?'':$('cm')?.value||'',W=allPairs(),pOpt=([x,y],v)=>`<option value="${x.id},${y.id}" ${v===`${x.id},${y.id}`?'selected':''}>${escHtml(x.name)}–${escHtml(y.name)}</option>`;
 if(activePlayers().length<4){$('fm').innerHTML='<p class="mut sm">Oyuna başlamaq üçün ən azı 4 aktiv oyunçu lazımdır. Admin paneldən əlavə edin.</p>';return}
 const wSel=wv?wv.split(',').map(Number):[],L=wv?allPairs(wSel):[],validLoser=L.some(([x,y])=>`${x.id},${y.id}`===lv),selectedLoser=validLoser?lv:'';
-$('fm').innerHTML=`<label>Qalib cütü *<select id="wp" required><option value="" ${!wv?'selected':''} disabled>Qalib cütünü seçin</option>${W.map(p=>pOpt(p,wv)).join('')}</select></label>
-<label>Uduzan cütü *<select id="lp" required><option value="" ${!selectedLoser?'selected':''} disabled>${wv?'Uduzan cütünü seçin':'Əvvəl qalib cütünü seçin'}</option>${L.map(p=>pOpt(p,selectedLoser)).join('')}</select></label>
+$('fm').innerHTML=`<label class="won"><span>Qalib cüt</span><select id="wp" required><option value="" ${!wv?'selected':''} disabled>Qalib cütü seçin</option>${W.map(p=>pOpt(p,wv)).join('')}</select></label>
+<label class="lost"><span>Məğlub cüt</span><select id="lp" required><option value="" ${!selectedLoser?'selected':''} disabled>${wv?'Məğlub cütü seçin':'Əvvəl qalib cütü seçin'}</option>${L.map(p=>pOpt(p,selectedLoser)).join('')}</select></label>
 <label>Nəticə *<select id="r" required><option value="" ${!rv?'selected':''} disabled>Nəticəni seçin</option>${[1,2,3,4].map(x=>`<option value="${x}" ${rv===String(x)?'selected':''}>${x}</option>`).join('')}</select></label>
 <label style="flex:1 1 200px">Şərh (könüllü)<textarea id="cm" placeholder="məs: Adil tək başına vuruşdu" maxlength="300">${escHtml(cmv)}</textarea></label>
 <button id="add">Əlavə et</button>`;
