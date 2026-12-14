@@ -16,6 +16,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "triggers": {"crons":["0 8 * * *"]},
   "preview_urls": false,
   "ratelimits": [
     {
