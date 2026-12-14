@@ -80,6 +80,24 @@ svg{width:100%;height:auto}
  #fm .lost{--tone:#ffb5c1;--field:#41232e;--line:#cc778c}
 }
 .season-card{padding:10px 12px;margin:8px 0;border:1px solid var(--bd);border-radius:10px;line-height:1.65;background:var(--bg)}
+#askCard{border-color:#829fca;padding:0;overflow:hidden}
+#askPanel>summary{cursor:pointer;padding:14px;font-weight:750;color:var(--fg);background:linear-gradient(110deg,#478de626,#0aa68d12)}
+#askPanel>summary span{font-size:13px;font-weight:500;margin-left:6px}
+#askForm{padding:12px 14px 0}
+#askForm label{font-size:14px;font-weight:600;color:var(--fg);margin-bottom:5px}
+#askPeriod,#askQ,#askGo{width:100%;font-size:16px;min-height:46px;margin:3px 0 8px}
+#askQ{resize:vertical;min-height:78px}
+#askGo{background:#215994;color:white;font-weight:700}
+#askGo:disabled{opacity:.55}
+#askExamples{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
+#askExamples button{flex:none;width:78%;font-size:13px;text-align:left;padding:8px 11px}
+#askForm .askOpt{flex-direction:row;gap:7px;align-items:center;font-size:13px}
+#askAI{width:19px;height:19px;accent-color:var(--ac)}
+#askAnswer{padding:0 14px 12px;overflow-wrap:anywhere;font-size:14px;line-height:1.6}
+#askAnswer strong,#askAnswer small{display:block;margin-top:6px}
+#askAnswer strong{font-size:16px}
+#askAnswer div{padding:6px 0;border-bottom:1px solid var(--bd)}
+#askAnswer summary,#askAnswer button{cursor:pointer;padding:10px 4px;margin-top:5px;color:var(--ac);font-weight:600}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1>🎲 Domino statistika</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
@@ -87,6 +105,20 @@ svg{width:100%;height:auto}
 <div class="row"><p class="mut sm" id="sub" style="margin:0"></p><label>Dövr<select id="ss"></select></label></div>
 <section class="card" id="newGame"><h2>Yeni oyun</h2><div id="fm"></div><p id="ferr" class="neg sm"></p></section>
 <section class="card" id="recapBox" hidden><h2>📰 Son oyunun icmalı</h2><div id="recapText" aria-live="polite"></div><p id="tgStatus" class="mut sm" aria-live="polite"></p></section>
+<section class="card" id="askCard">
+<details id="askPanel"><summary>✦ Domino AI <span>Statistikadan soruş</span></summary>
+<form id="askForm">
+<label>Dövr<select id="askPeriod"></select></label>
+<label for="askQ">Sualın</label>
+<textarea id="askQ" rows="2" required maxlength="300" placeholder="Məsələn, Yusif ən çox kiminlə qalib gəlib?"></textarea>
+<div id="askExamples"></div>
+<label class="askOpt"><input type="checkbox" id="askAI" checked> Çətin suallarda AI-dən istifadə et</label>
+<p class="mut sm">AI lazım olsa, sualın mətni tanınan adlar əvəzlənərək Claude-a göndərilir. Oyun siyahısı göndərilmir.</p>
+<button type="submit" id="askGo">Soruş</button>
+</form>
+<div id="askAnswer" aria-live="polite"></div>
+</details>
+</section>
 <section class="card"><h2>Reytinq (adına toxun: profil)</h2><div class="sc"><table id="lb"></table></div>
 <p class="mut sm" style="margin-bottom:0">Xal: nəticə (1/2/3/4) qalib cütün hər üzvünə +, məğlub cütün hər üzvünə −. Oxlar son oyundan sonra sıralamanın dəyişməsini göstərir. Elo: hamı 1000-dən başlayır, güclü rəqibi məğlub etmək çox, zəifi məğlub etmək az xal verir.</p></section>
 <section class="card"><h2>Oyunçu profili</h2><div id="pf"></div></section>
@@ -114,7 +146,7 @@ async function load(){const next=await api('/state');
 if(ST&&ST.season!==next.season){
  ssn='';PROF=null;on=null;$('recapBox').hidden=true;
 }
-ST=next;PAIRMSG=TRENDMSG='';render()}
+ST=next;resetAsk();PAIRMSG=TRENDMSG='';render()}
 const col=k=>{const a=activePlayers();return`hsl(${a.findIndex(p=>p.id==k)*47} 65% 50%)`};
 const mk=d=>d.slice(0,7),ml=k=>AZ[+k.slice(5,7)-1]+' '+k.slice(0,4);
 function activePlayers(){return ST.players.filter(p=>!p.archived)}
@@ -482,6 +514,56 @@ $('ss').addEventListener('change',e=>{ssn=e.target.value;PAIRMSG=TRENDMSG='';ren
 $('lb').addEventListener('click',e=>{const d=e.target.dataset;if(d.k){sk=d.k;render()}if(d.p){PROF=+d.p;render();$('pf').scrollIntoView({behavior:'smooth'})}});
 $('pf').addEventListener('click',e=>{const id=e.target.dataset.ps;if(id){PROF=+id;render();$('pf').scrollIntoView({behavior:'smooth'})}});
 $('chips').addEventListener('click',e=>{const k=e.target.dataset.c;if(k){const kk=+k;on.has(kk)?on.delete(kk):on.add(kk);render()}});
+let askPrevious=null,askRun=0;
+function resetAsk(){
+  askRun++;askPrevious=null;$('askAnswer').replaceChildren();$('askGo').disabled=false;
+  const sel=$('askPeriod'),old=sel.value;
+  sel.replaceChildren();
+  for(let year=ST.season;year>=2026;year--)sel.add(new Option(year+(year===2026?' · sınaq':' mövsümü'),String(year)));
+  sel.add(new Option('Bütün tarixçə','all'));
+  if(old&&[...sel.options].some(o=>o.value===old))sel.value=old;
+  const examples=$('askExamples');examples.replaceChildren();
+  const sample=activePlayers().slice(0,4).map(p=>p.name);
+  const items=['Hansı cütlər heç vaxt qarşılaşmayıb?','Kimlər heç vaxt bir yerdə oynamayıb?','Ən azı 15 oyun keçirmiş ən güclü 5 cütlük hansıdır?'];
+  if(sample.length===4)items.unshift(sample.slice(0,2).join(' + ')+' və '+sample.slice(2).join(' + ')+' neçə dəfə qarşılaşıb?');
+  for(const text of items){
+    const btn=document.createElement('button');btn.type='button';btn.textContent=text;
+    btn.onclick=()=>{$('askQ').value=text;$('askQ').focus()};examples.append(btn);
+  }
+}
+$('askPeriod').onchange=()=>{askPrevious=null;askRun++;$('askGo').disabled=false;$('askAnswer').replaceChildren()};
+$('askForm').onsubmit=async e=>{
+  e.preventDefault();
+  const q=$('askQ').value.trim(),go=$('askGo'),out=$('askAnswer');
+  if(!q||go.disabled)return;
+  const run=++askRun;go.disabled=true;out.textContent='Hesablanır…';
+  const put=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el};
+  function page(parent,rows,size){
+    let n=0;
+    const more=put(parent,'button','Daha çox göstər');more.type='button';
+    function show(){
+      for(const s of rows.slice(n,n+size)){const row=document.createElement('div');row.textContent=s;parent.insertBefore(row,more)}
+      n+=size;more.hidden=n>=rows.length;
+    }
+    more.onclick=show;show();
+  }
+  try{
+    const r=await api('/question',{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(18000),body:JSON.stringify({q,ai:$('askAI').checked,period:$('askPeriod').value,previous:askPrevious})});
+    if(run!==askRun)return;
+    if(r.error){out.textContent=r.error;return}
+    out.replaceChildren();askPrevious=r.context;$('askPeriod').value=r.period;
+    put(out,'small',r.scope+' · '+r.source);
+    put(out,'strong',r.title);
+    page(out,r.lines,10);
+    if(r.games?.length){
+      const d=put(out,'details','');put(d,'summary','Oyunları göstər ('+r.games.length+')');page(d,r.games,8);
+      const follow=put(out,'button','Bəs son 10 oyunda?');follow.type='button';
+      follow.onclick=()=>{$('askQ').value='Bəs son 10 oyunda?';$('askForm').requestSubmit()};
+    }
+  }catch(err){if(run===askRun)out.textContent=err.msg||'Sorğu tamamlanmadı. Yenidən yoxlayın.'}
+  finally{if(run===askRun)go.disabled=false}
+};
+
 function refreshSeason(){
  if(ST && ST.season!==new Date(Date.now()+14400000).getUTCFullYear())load().catch(()=>{});
 }
