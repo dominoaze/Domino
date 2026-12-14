@@ -1,3 +1,4 @@
+import {question} from './questions.js';
 import {snapshot} from './backup.js';
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control':'no-store' } });
 const enc = new TextEncoder();
@@ -546,6 +547,7 @@ async function route(req, env) {
   const role = await roleOf(req, env);
   if (!role) return J({ error: 'giriş açarı yanlışdır' }, 401);
 
+  if (p === '/api/question' && m === 'POST') return J(await question(req,env,bakuYear()));
   if (p === '/api/characterize' && m === 'POST') return characterize(req, env);
   if (p === '/api/insights' && m === 'POST') return insight(req, env);
 

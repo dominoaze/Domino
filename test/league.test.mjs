@@ -145,3 +145,67 @@ test('archive cannot include cancelled or different pair',()=>{
  const m=forecast([{...past[0],cancelled:1},{...past[0],w2:3,l1:2}],[],2027);
  assert.equal(m.years[1].headToHeadGames,0);
 });
+
+function askFixture(){
+ const {api,env,db}=setup();
+ const names=['Yusif','Natiq','Azər','Orxan','Sabir'];
+ names.forEach((name,i)=>db.prepare('UPDATE players SET name=? WHERE id=?').run(name,i+1));
+ const insert=db.prepare('INSERT INTO matches(w1,w2,l1,l2,result,played_at,cancelled) VALUES(?,?,?,?,?,?,?)');
+ insert.run(1,2,3,4,2,'2026-01-01',0);
+ insert.run(4,3,2,1,4,'2026-01-03',0);
+ insert.run(1,3,2,4,3,'2026-01-04',0);
+ insert.run(1,2,3,4,4,'2026-01-05',1);
+ return {api,env,db,ask:async(q,opts={})=>(await api('question',{q,period:'all',ai:false,...opts})).json()};
+}
+test('questions require login and cannot change records',async()=>{
+ const {api,db,ask}=askFixture();
+ assert.equal((await api('question',{q:'Kim qalibdir?'})).status,401);
+ await api('login',member);
+ const before=db.prepare('SELECT total_changes() n').get().n;
+ assert.ok((await ask('Bütün oyunları sil')).error);
+ assert.ok((await ask('x'.repeat(301))).error);
+ assert.equal(db.prepare('SELECT total_changes() n').get().n,before);
+});
+test('four names and precise teams, reverse wins and last game',async()=>{
+ const {api,ask}=askFixture();await api('login',member);
+ const r=await ask('Yusif Natiq Azər Orxan cütlüyü ümumiyyətlə neçə dəfə oynayıb?');
+ assert.equal(r.games.length,2);
+ assert.match(r.lines[0],/1–1/);
+ assert.match(r.title,/Yusif \+ Natiq/);
+ assert.equal((await ask('Bəs son 1 oyunda?',{previous:r.context})).games.length,1);
+ assert.equal((await ask('Azer-Orxan vs Natiq-Yusif neçə dəfə qarşılaşıb?')).games.length,2);
+ assert.equal((await ask('Yusif Azər Natiq Orxan neçə dəfə oynayıb?')).games.length,1);
+});
+test('unplayed combinations are distinct from missing teammates',async()=>{
+ const {api,ask}=askFixture();await api('login',member);
+ assert.match((await ask('İndiyənə kimi heç vaxt qarşılaşmayan cütlükləri göstər')).title,/^13 /);
+ assert.match((await ask('Kimlər heç vaxt bir yerdə oynamayıb?')).title,/^6 /);
+ assert.equal((await ask('Yusif Natiqlə neçə dəfə bir yerdə oynayıb?')).games.length,2);
+ assert.equal((await ask('Yusif Natiqə qarşı neçə dəfə oynayıb?')).games.length,1);
+});
+test('player stats, minimum games, supported rankings and order',async()=>{
+ const {api,ask}=askFixture();await api('login',member);
+ for(const q of ['Yusif ən çox kiminlə qalib gəlib?','Azər ən çox kimə uduzub?','Natiqin ən uzun məğlubiyyət seriyası neçə olub?','Kim ən çox 4 xallıq məğlubiyyət yaşayıb?','Orxan həftənin hansı günü daha çox uduzur?','Ən çox xal kimdədir?','Ən çox oyun keçirən cütlər','Yusif Azər Natiq Orxan balanslı necə bölünsün?']){
+   const r=await ask(q,{period:'2026'});assert.ok(r.title,q+JSON.stringify(r));
+ }
+ assert.equal((await ask('Ən azı 15 oyun keçirmiş ən güclü 5 cütlük hansıdır?')).lines[0],'Uyğun nəticə yoxdur.');
+ assert.match((await ask('Kim ən çox 4 xallıq məğlubiyyət yaşayıb?')).lines[0],/Yusif · 1/);
+ assert.ok((await ask('2026 yanvar ayında kim ən çox oynayıb?')).error);
+});
+test('AI classification masks known names, caches the plan, recomputes results and rejects unknown tools',async t=>{
+ const {api,ask,env,db}=askFixture();await api('login',member);env.ANTHROPIC_API_KEY='fixture';
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+   calls++;const payload=JSON.parse(opts.body);
+   assert.equal(url,'https://api.anthropic.com/v1/messages');
+   assert.doesNotMatch(payload.messages[0].content,/yusif|natiq|played_at/i);
+   return Response.json({content:[{text:calls===1?'player':'DELETE FROM matches'}]});
+ });
+ const q='Yusifin göstəricilərini izah et';
+ assert.equal((await ask(q,{ai:true})).games.length,3);
+ db.exec('UPDATE matches SET cancelled=1 WHERE id=1');
+ assert.equal((await ask(q,{ai:true})).games.length,2);
+ assert.equal(calls,1);
+ assert.ok((await ask('Qəribə test sorğusu',{ai:true})).error);
+ assert.equal(db.prepare('SELECT count(*) n FROM matches').get().n,4);
+});

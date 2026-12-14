@@ -13,6 +13,9 @@ with sync_playwright() as pw:
   def route(r):
    url=r.request.url
    if url=='https://local.test/':return r.fulfill(content_type='text/html',body=Path('public/index.html').read_text())
+   if url.endswith('/question'):
+    body=r.request.post_data_json
+    return r.fulfill(json=dict(title='Qarşılaşmalar',scope='2027',source='Statistika',period='2027',context={'kind':'meeting','ids':[1,2,3,4]},lines=['2 oyun · Qələbə hesabı 1–1']*14,games=['#1','#2']))
    if url.endswith('/matches'):
     sent.append(r.request.post_data_json)
     return r.fulfill(status=412,json={'error':'Siyahı dəyişib'})
@@ -26,6 +29,17 @@ with sync_playwright() as pw:
   print(width,errors,p.evaluate('document.documentElement.scrollWidth'),flush=True)
   assert '2026' not in p.inner_text('#ss') and '2026' not in p.inner_text('#recent')
   assert '7 oyun' in p.inner_text('#sub')
+  p.tap('#askPanel summary')
+  p.tap('#askExamples button:first-child')
+  p.tap('#askGo')
+  p.wait_for_selector('#askAnswer strong')
+  assert 'Qarşılaşmalar' in p.inner_text('#askAnswer')
+  p.tap('#askAnswer > button:first-of-type')
+  assert p.locator('#askAnswer > div').count()==14
+  assert p.evaluate('document.documentElement.scrollWidth')<=width
+  p.tap('#askAnswer summary')
+  assert '#2' in p.inner_text('#askAnswer')
+  p.tap('#askPanel summary')
   p.select_option('#forecastPairA','1,2')
   p.select_option('#forecastPairB','3,4')
   p.tap('#pairBtn')
