@@ -1,6 +1,5 @@
 // Store snapshots separately from gameplay. Never include access secrets.
 export const tables=['players','matches','audit_log','ai_cache','match_recaps','telegram_config'];
-export const locked=(now=Date.now())=>now>=Date.parse('2027-01-01T00:00:00+04:00');
 
 export async function snapshot(env,reason='daily'){
   const schema=(await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results;

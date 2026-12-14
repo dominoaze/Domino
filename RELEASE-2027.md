@@ -10,9 +10,11 @@
 4. node --test test/*.test.mjs və python test/mobile.py yoxlamalarını keçirin. Mobil test Playwright və Chromium istifadə edir. CHROME dəyişəni ilə yerli brauzer seçilə bilər.
 5. Təsdiqdən sonra mövcud Worker-ə yerləşdirin. Admin panelində Tam ehtiyat nüsxə düyməsi ilə JSON endirin. node scripts/restore.mjs backup.json check.sqlite əmri yalnız yeni lokal fayl yaradır. Oyun və oyunçu saylarını, son nəticəni və reytinqi müqayisə edin. Bərpa xətasında sıfırlamanı dayandırın.
 
-## Dekabrın 30-u
+## İllik mövsüm
 
-Oyun girişini dayandırın. Ehtiyat nüsxəni saxlayın. Yalnız tətbiqin admin sıfırlamasından istifadə edin. Oyunçular da silinir. Lazım olan adları saxlayın. Telegram bağlantısı qalır. Heç bir silmə avtomatik baş vermir. Yanvarın 1-dək test oyunu əlavə etməyin. 2027-01-01 00:00 AZT-dən tətbiqdə toplu sıfırlama bağlanır. Əvvəlki məlumatlar öz-özünə təmizlənmir.
+Dekabrda sıfırlama aparmayın. Mövsüm Bakı vaxtı ilə 1 yanvar saat 00:00-da dəyişir. Oyunçular saxlanılır. Cari ilin oyunları üzrə xal 0-dan, Elo 1000-dən başlayır. Əvvəlki illər yalnız cütlük proqnozunda və tam ixrac və ehtiyat nüsxələrində saxlanılır. 2026 sınaq oyunları daxil edilir. Mövsüm played_at sahəsinin ilinə əsaslanır.
+
+Cari mövsümdə üz-üzə oyun sayına görə arxiv çəkisi 0 oyunda 100%, 1–3 oyunda 70%, 4–7 oyunda 50%, 8–15 oyunda 30%, 16–25 oyunda 20%, daha çox olduqda 10% olur. Arxiv yoxdursa cari ilin çəkisi 100% olur. Hər ilin təxmini göstəricisi 60% Elo, 25% üz-üzə nəticə və 15% son beş birgə oyundan hesablanır. Kiçik nümunələrdə iki şərti qələbə və iki məğlubiyyət əlavə edilir. Faizlər real oyunlarla hələ kalibrlənməyib.
 
 ## Nəzarət və bərpa
 

@@ -1,6 +1,7 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 data=dict(resetLocked=True,players=[dict(id=i+1,name=n,archived=0) for i,n in enumerate(['Azər','Sabir','Niyazi','Yusif'])],matches=[dict(id=i+1,played_at='2027-01-01 12:00:00',w1=1,w2=2,l1=3,l2=4,result=4,cancelled=0) for i in range(7)])
+data.update(season=2027,lastId=7,history=[dict(id=90,played_at='2026-03-01',w1=3,w2=4,l1=1,l2=2,result=3)])
 with sync_playwright() as pw:
  import os
  b=pw.chromium.launch(executable_path=os.getenv('CHROME'))
@@ -23,12 +24,15 @@ with sync_playwright() as pw:
   p.goto('https://local.test/')
   p.set_default_timeout(2200)
   print(width,errors,p.evaluate('document.documentElement.scrollWidth'),flush=True)
+  assert '2026' not in p.inner_text('#ss') and '2026' not in p.inner_text('#recent')
+  assert '7 oyun' in p.inner_text('#sub')
   p.select_option('#forecastPairA','1,2')
   p.select_option('#forecastPairB','3,4')
   p.tap('#pairBtn')
   p.wait_for_selector('.pair-ai')
+  assert '2026' in p.inner_text('#pairResult') and '2027' in p.inner_text('#pairResult')
   p.tap('#pairResult summary')
-  assert p.locator('#pairResult li').count()==7
+  assert p.locator('#pairResult li').count()==8
   assert p.evaluate('document.documentElement.scrollWidth')<=width
   assert p.locator('#pairBtn').bounding_box()['height']>=44
   assert p.locator('#resetData').is_hidden()
@@ -41,4 +45,18 @@ with sync_playwright() as pw:
   p.wait_for_function("document.getElementById('ferr').textContent.includes('Siyahı')")
   assert len(sent)==1 and sent[0]['lastId']==7 and sent[0]['r']==4
   p.close()
+ data['history']=[dict(m,played_at='2026-12-30') for m in data['matches']]
+ data['matches']=[]
+ p=b.new_page(viewport={'width':360,'height':800},is_mobile=True,has_touch=True)
+ p.route('**/*',route)
+ p.set_default_timeout(3000)
+ p.goto('https://local.test/')
+ p.wait_for_selector('#wp')
+ assert '0 oyun' in p.inner_text('#sub') and '2026' not in p.inner_text('#app')
+ assert p.locator('#lb tr').count()==1
+ p.select_option('#forecastPairA','1,2')
+ p.select_option('#forecastPairB','3,4')
+ p.tap('#pairBtn')
+ p.wait_for_selector('.pair-ai')
+ assert '2026' in p.inner_text('#pairResult') and '1000 / 1000' in p.inner_text('#pairResult')
  b.close()
