@@ -1,7 +1,7 @@
 // Store snapshots separately from gameplay. Never include access secrets.
 export const tables=['players','matches','audit_log','ai_cache','match_recaps','telegram_config'];
 
-export async function snapshot(env,reason='daily'){
+export async function snapshot(env,reason='daily',archiveKey=null){
   const schema=(await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table'").all()).results;
   const names=tables.filter(t=>schema.some(s=>s.name===t));
   if(!['players','matches','audit_log'].every(t=>names.includes(t))) throw Error('Missing league tables');
@@ -12,7 +12,7 @@ export async function snapshot(env,reason='daily'){
     if(!Array.isArray(rows[i]?.results)||rows[i].success===false) throw Error('Incomplete snapshot');
     data.tables[name]=rows[i].results;
   });
-  const key='domino/'+at+'-'+crypto.randomUUID()+'.json';
+  const key=archiveKey||'domino/'+at+'-'+crypto.randomUUID()+'.json';
   const body=JSON.stringify(data);
   if(env.BACKUPS){
     await env.BACKUPS.put(key,body);
@@ -29,6 +29,37 @@ export async function snapshot(env,reason='daily'){
     await env.DB.prepare("DELETE FROM league_snapshots WHERE key IN (SELECT DISTINCT key FROM league_snapshots WHERE reason='daily' ORDER BY key DESC LIMIT -1 OFFSET 14)").run();
   }
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS backup_status (id INTEGER PRIMARY KEY, at TEXT, destination TEXT, object_key TEXT)').run();
-  await env.DB.prepare('INSERT OR REPLACE INTO backup_status VALUES(1,?,?,?)').bind(at,env.BACKUPS?'R2':'D1',key).run();
+  await env.DB.prepare('INSERT OR REPLACE INTO backup_status VALUES(?,?,?,?)').bind(env.BACKUPS?2:1,at,env.BACKUPS?'R2':'D1',key).run();
   return data;
+}
+
+// At 03:00 Baku (23:00 UTC) a new slot starts on the 10th, 20th and month-end.
+// A later run catches up after a missed trigger, using the actual capture time.
+export function archiveSlot(time) {
+  const d = new Date(time + 3600000);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 0)).getUTCDate();
+  const day = d.getUTCDate();
+  d.setUTCDate(day===last ? last : day>=20 ? 20 : day>=10 ? 10 : 0);
+  return d.toISOString().slice(0,10);
+}
+
+const prefix='domino/scheduled/';
+export async function archive(env,time) {
+  if(!env.BACKUPS) throw Error('Missing R2 binding');
+  const slot=archiveSlot(time);
+  const exists=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='backup_status'").first();
+  const previous=exists && await env.DB.prepare('SELECT at FROM backup_status WHERE id=2').first();
+  if(previous && archiveSlot(Date.parse(previous.at))>=slot) return;
+  const date=new Date(time+4*3600000).toISOString().slice(0,10);
+  await snapshot(env,'scheduled',prefix+date+'.json');
+  const keys=[];
+  let cursor;
+  do {
+    const page=await env.BACKUPS.list({prefix,cursor});
+    for(const {key} of page.objects)
+      if(/^domino\/scheduled\/\d{4}-\d{2}-\d{2}\.json$/.test(key)) keys.push(key);
+    cursor=page.truncated?page.cursor:undefined;
+  } while(cursor);
+  const expired=keys.sort().slice(0,-36);
+  if(expired.length) await env.BACKUPS.delete(expired);
 }

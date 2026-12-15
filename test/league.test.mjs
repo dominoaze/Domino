@@ -218,3 +218,51 @@ test('spoken questions with alternate wording',async()=>{
  assert.equal((await ask('Ən çox zəfər kimin payına düşüb?')).context.kind,'wins');
  assert.equal((await ask('Kim ən çox dəfə domino masasına oturub?')).context.kind,'games');
 });
+
+import {archiveSlot} from '../src/backup.js';
+test('Baku 03:00 switches exactly three times a month, including leap years',()=>{
+ for(let year=2026;year<=2029;year++)for(let month=0;month<12;month++){
+  const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+  for(let day=1;day<=last;day++){
+   const t=Date.UTC(year,month,day)-3600000;
+   assert.equal(archiveSlot(t)!==archiveSlot(t-1),[10,20,last].includes(day));
+  }
+ }
+});
+test('daily and separate archives, capped rotation, replay and restore',async()=>{
+ const {db,env,api}=setup();
+ await api('login',member);
+ await api('matches',score);
+ const objects=new Map([['manual.json','keep']]);
+ for(let i=0;i<36;i++)objects.set('domino/scheduled/'+new Date(Date.UTC(2020,0,1+i)).toISOString().slice(0,10)+'.json','old');
+ env.BACKUPS={
+  put:(k,v)=>objects.set(k,v),get:k=>({text:()=>objects.get(k)}),
+  list:()=>({objects:Array.from(objects.keys(),key=>({key}))}),
+  delete:keys=>keys.forEach(k=>objects.delete(k))
+ };
+ const scheduledTime=Date.now();
+ await worker.scheduled({cron:'0 8 * * *',scheduledTime},env);
+ assert.equal(objects.size,37);
+ assert.equal(objects.get('manual.json'),'keep');
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM backup_status').get().n,2);
+ const body=[...objects.values()].at(-1);
+ const clone=new DatabaseSync(':memory:');clone.exec(schema);restore(clone,JSON.parse(body));
+ assert.equal(clone.prepare('SELECT count(*) n FROM matches').get().n,1);
+ env.BACKUPS.put=()=>assert.fail('unexpected duplicate');
+ await worker.scheduled({cron:'0 23 * * *',scheduledTime},env);
+});
+test('R2 verification failure keeps D1 copy and sends generic alert via mock bot',async t=>{
+ const {db,env}=setup();
+ db.exec("INSERT INTO telegram_config VALUES(1,'demo','demo')");
+ env.TELEGRAM_BOT_TOKEN='mock';
+ env.BACKUPS={put(){},get:()=>({text:()=>''})};
+ const alerts=[];
+ t.mock.method(globalThis,'fetch',async(url,opt)=>{
+   alerts.push(JSON.parse(opt.body));
+   return Response.json({ok:true});
+ });
+ await assert.rejects(worker.scheduled({cron:'0 8 * * *',scheduledTime:Date.now()},env),/Backup failed: R2/);
+ assert.equal(db.prepare('SELECT destination FROM backup_status WHERE id=1').get().destination,'D1');
+ assert.equal(db.prepare('SELECT at FROM backup_status WHERE id=2').get(),undefined);
+ assert.deepEqual(alerts,[{chat_id:'demo',text:'⚠️ Domino ehtiyat nüsxəsini yoxlayın (R2).'}]);
+});
