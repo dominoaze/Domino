@@ -16,7 +16,8 @@
       "migrations_dir": "migrations"
     }
   ],
-  "triggers": {"crons":["0 8 * * *"]},
+  "r2_buckets": [{"binding":"BACKUPS","bucket_name":"domino-league-archives"}],
+  "triggers": {"crons":["0 8 * * *","0 23 * * *"]},
   "preview_urls": false,
   "ratelimits": [
     {

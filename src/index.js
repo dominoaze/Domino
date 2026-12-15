@@ -1,5 +1,5 @@
 import {question} from './questions.js';
-import {snapshot} from './backup.js';
+import {snapshot,archive} from './backup.js';
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control':'no-store' } });
 const enc = new TextEncoder();
 
@@ -575,9 +575,11 @@ async function route(req, env) {
     if (role !== 'admin') return J({ error: 'yalnız admin' }, 403);
     if(p==='/api/admin/backup-status' && m==='GET'){
       const exists=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='backup_status'").first();
-      return J(exists?await env.DB.prepare('SELECT at,destination FROM backup_status WHERE id=1').first():null);
+      const local=exists && await env.DB.prepare('SELECT at,destination FROM backup_status WHERE id=1').first();
+      const remote=exists && await env.DB.prepare('SELECT at FROM backup_status WHERE id=2').first();
+      return J({...local,archiveAt:remote?.at||null});
     }
-    if(p==='/api/admin/backup' && m==='POST')return J(await snapshot(env,'manual'));
+    if(p==='/api/admin/backup' && m==='POST')return J(await snapshot({DB:env.DB},'manual'));
     let x;
     if (p === '/api/admin/telegram-test' && m === 'POST') {
       try {
@@ -607,7 +609,17 @@ async function route(req, env) {
 }
 
 export default {
-  async scheduled(event,env){await snapshot(env)},
+  async scheduled(event,env){
+    const failed=[];
+    if(event.cron==='0 8 * * *'){
+      try { await snapshot({DB:env.DB}); } catch { failed.push('D1'); }
+    }
+    try { await archive(env,event.scheduledTime); } catch { failed.push('R2'); }
+    if(failed.length){
+      await sendTelegram(env,'⚠️ Domino ehtiyat nüsxəsini yoxlayın ('+failed.join(', ')+').');
+      throw Error('Backup failed: '+failed.join(', '));
+    }
+  },
   async fetch(req, env) {
     try { return await route(req, env); } catch (e) { return J({ error: 'server xətası', detail: 'Yenidən yoxlayın' }, 500); }
   },

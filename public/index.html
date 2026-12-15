@@ -530,6 +530,7 @@ $('dpDel').onclick=async()=>{try{await api('/admin/players/'+$('dp').value,{meth
 const backupStatus=$('backupStatus');
 const refreshBackup=()=>api('/admin/backup-status').then(info=>{
   backupStatus.textContent=info?.at?'Son yoxlanmış nüsxə · '+new Date(info.at).toLocaleString('az-AZ',{timeZone:'Asia/Baku'})+' · '+(info.destination==='R2'?'R2':'D1 (eyni bazada)'):'Hələ təsdiqlənmiş nüsxə yoxdur.';
+  backupStatus.textContent+=' · R2 arxivi · '+(info?.archiveAt?new Date(info.archiveAt).toLocaleString('az-AZ',{timeZone:'Asia/Baku'}):'hələ təsdiqlənməyib');
 }).catch(()=>{backupStatus.textContent='Ehtiyat nüsxənin vaxtı yoxlanmadı.'});
 refreshBackup();
 $('backupNow').onclick=async e=>{
