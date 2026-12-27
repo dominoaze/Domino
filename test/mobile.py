@@ -35,6 +35,11 @@ with sync_playwright() as pw:
   assert p.locator('#lastResult').is_visible()
   p.fill('#cm','Qaralama')
   p.select_option('#wp','1,2')
+  p.tap('#cups')
+  assert p.locator('#hall').is_visible() and not p.locator('#seasonBar').is_visible()
+  assert p.locator('#years time').all_text_contents()==list(map(str,range(2026,2010,-1)))
+  assert p.locator('#years strong').all_text_contents()=='Sabir Azər Yusif Azər Niyazi Elnur Sabir Sabir Niyazi Niyazi Azər Azər Azər Həsən Niyazi Azər'.split()
+  assert p.evaluate('document.documentElement.scrollWidth')<=width
   for tab in ['ranking','player','pairs','history','game']:
    p.tap('[data-to="'+tab+'"]')
    assert p.locator('[data-page]:visible').count()==1
