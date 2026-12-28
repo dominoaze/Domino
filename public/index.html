@@ -439,7 +439,7 @@ async function comparePairs(){
     model.years.map(y=>{
       const [x,z]=y.teams;
       const form=t=>t.lastFiveTogether.games?t.lastFiveTogether.wins+'/'+t.lastFiveTogether.games:'—';
-      return '<div class="season-card"><strong>'+y.year+(y.year===2026?' · sınaq':'')+'</strong> · '+y.headToHeadGames+' üz-üzə oyun'+
+      return '<div class="season-card"><strong>'+y.year+'</strong> · '+y.headToHeadGames+' üz-üzə oyun'+
         '<br>Orta Elo (A / B) · '+x.averageElo+' / '+z.averageElo+
         '<br>Qələbələr · '+x.headToHeadWins+' – '+z.headToHeadWins+' · Xal '+x.headToHeadPoints+' – '+z.headToHeadPoints+
         '<br>Son 5 birgə oyunda qələbə · '+form(x)+' / '+form(z)+'</div>';
@@ -684,13 +684,14 @@ function resetAsk(){
   askRun++;askPrevious=null;$('askAnswer').replaceChildren();$('askGo').disabled=false;
   const sel=$('askPeriod'),old=sel.value;
   sel.replaceChildren();
-  for(let year=ST.season;year>=2026;year--)sel.add(new Option(year+(year===2026?' · sınaq':' mövsümü'),String(year)));
+  for(let year=ST.season;year>=2026;year--)sel.add(new Option(year+' mövsümü',String(year)));
   sel.add(new Option('Bütün tarixçə','all'));
   if(old&&[...sel.options].some(o=>o.value===old))sel.value=old;
   const examples=$('askExamples');examples.replaceChildren();
   const sample=activePlayers().slice(0,4).map(p=>p.name);
   const items=['Hansı cütlər heç vaxt qarşılaşmayıb?','Kimlər heç vaxt bir yerdə oynamayıb?','Ən azı 15 oyun keçirmiş ən güclü 5 cütlük hansıdır?'];
   if(sample.length===4)items.unshift(sample.slice(0,2).join(' + ')+' və '+sample.slice(2).join(' + ')+' neçə dəfə qarşılaşıb?');
+  items.splice(1,0,Math.max(2027,ST.season)+' mövsümündə kim çempion ola bilər?');
   for(const text of items){
     const btn=document.createElement('button');btn.type='button';btn.textContent=text;
     btn.onclick=()=>{$('askQ').value=text;$('askQ').focus()};examples.append(btn);
@@ -719,7 +720,7 @@ $('askForm').onsubmit=async e=>{
     out.replaceChildren();askPrevious=r.context;$('askPeriod').value=r.period;
     put(out,'small',r.scope+' · '+r.source);
     put(out,'strong',r.title);
-    page(out,r.lines,10);
+    page(out,r.lines,r.forecast ? r.lines.length : 10);
     if(r.games?.length){
       const d=put(out,'details','');put(d,'summary','Oyunları göstər ('+r.games.length+')');page(d,r.games,8);
       const follow=put(out,'button','Bəs son 10 oyunda?');follow.type='button';
