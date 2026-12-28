@@ -242,20 +242,42 @@ async function champion(req,env,year,period,ai){
   lines.push('Namizədlər cari ildə oynamış və ya əvvəlki ildə azı 10 oyun keçirmiş aktiv oyunçulardır. Qonaq daxil deyil.');
   let source='Statistik proqnoz';
   if(ai){
+    let issue='xidmət əlçatan deyil';
     try{
       if(!env.ANTHROPIC_API_KEY||!env.AUTH_LIMITER)throw Error();
+      issue='sorğu limiti';
       if(!(await env.AUTH_LIMITER.limit({key:'domino-ask:'+(req.headers.get('cf-connecting-ip')||'unknown')})).success)throw Error();
       const facts=pool.slice(0,3).map((p,i)=>({player:'P'+(i+1),games:p.g,netPoints:p.pts,chance:p.wins/2000}));
+      const [a,b,c]=pool;
+      const comparisons={
+        race:a.wins===b.wins?'İlk iki namizədin şansı bərabərdir.':
+          a.name+' ilə '+b.name+' arasında fərq '+((a.wins-b.wins)/20).toFixed(1).replace('.',',')+' faiz bəndidir.',
+        points:(prior+idx)+' mövsümündə xalis xal üzrə müqayisə: '+a.name+' ('+a.pts[idx]+'), '+b.name+' ('+b.pts[idx]+').',
+        pace:(prior+idx)+' mövsümündə '+a.name+' '+a.g[idx]+', '+b.name+' isə '+b.g[idx]+' oyun keçirib.'
+      };
+      if(a.g[idx]&&b.g[idx]){
+        const avg=p=>(p.pts[idx]/p.g[idx]).toFixed(2).replace('.',',');
+        comparisons.efficiency=(prior+idx)+' mövsümündə oyun başına xalis xal: '+a.name+' '+avg(a)+', '+b.name+' '+avg(b)+'.';
+      }
+      if(c)comparisons.third=c.name+' ikinci yerdən '+((b.wins-c.wins)/20).toFixed(1).replace('.',',')+' faiz bəndi geridədir.';
+      const keys=Object.keys(comparisons);
+      issue='bağlantı xətası';
       const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(9000),
         headers:{'x-api-key':env.ANTHROPIC_API_KEY.trim(),'anthropic-version':'2023-06-01','content-type':'application/json'},
-        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:250,
-          system:'Azərbaycan dilində iki qısa cümlə ilə çempionluq şanslarını müqayisə et. Yalnız P1, P2 kimi kodlardan istifadə et. Massivlər əvvəlki və hədəf ilin göstəriciləridir. Xalis xal və iştirak tezliyini şərh et. Oyun olmayan ildə forma uydurma. Əlavə rəqəm, faiz, ad və qəti hökm yazma.',
-          messages:[{role:'user',content:JSON.stringify(facts)}]})});
-      if(!res.ok)throw Error();
-      const data=await res.json(),s=data.content?.[0]?.text?.trim();
-      if(data.stop_reason==='max_tokens'||!s||s.length>500||!s.includes('P1')||/[0-9%]/.test(s.replace(/P[123]/g,''))||(!facts[2]&&s.includes('P3')))throw Error();
-      lines.unshift('AI şərhi · '+s.replace(/P([123])/g,(_,n)=>pool[n-1].name));source+=' + AI';
-    }catch{lines.push('AI şərhi alınmadı. Faizlər oyun statistikasından hesablanıb.')}
+        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:320,
+          system:'Analyze the top contenders. Arrays are [prior season, target season]. Use the tool to highlight the best comparison explaining the forecast and give one short qualitative sentence in Azerbaijani. Use P1, P2, P3 only for names. No digits besides player codes. Do not infer form for an empty season.',
+          tools:[{name:'explain',description:'Pick the most useful angle: race = gap, pace = participation, efficiency = net points per game, points = net points, third = challenger.',
+            input_schema:{type:'object',properties:{angle:{type:'string',enum:keys},summary:{type:'string'}},required:['angle','summary'],additionalProperties:false}}],
+          tool_choice:{type:'tool',name:'explain'},messages:[{role:'user',content:JSON.stringify(facts)}]})});
+      if(!res.ok){issue='AI xidməti '+res.status;throw Error()}
+      issue='cavab formatı';
+      const data=await res.json(),choice=data.content?.find(x=>x.type==='tool_use'&&x.name==='explain')?.input;
+      if(!keys.includes(choice?.angle))throw Error();
+      const s=typeof choice.summary==='string'?choice.summary.trim():'';
+      const valid=s.length<=350&&s.includes('P1')&&!/[0-9%]/.test(s.replace(/P[123]/g,''))&&(facts[2]||!s.includes('P3'));
+      const detail=valid?s.replace(/P([123])/g,(_,n)=>pool[n-1].name)+' ':'';
+      lines.unshift('AI şərhi · '+detail+comparisons[choice.angle]);source+=' + AI';
+    }catch{lines.push('AI şərhi alınmadı ('+issue+'). Faizlər oyun statistikasından hesablanıb.')}
   }
   return {forecast:true,title:year+' · Çempionluq ehtimalları',scope:basis,source,lines,period};
 }
