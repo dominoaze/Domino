@@ -37,7 +37,7 @@ test('champion AI explains anonymous statistics only, with offline fallback',asy
  let sent;
  t.mock.method(globalThis,'fetch',async(url,o)=>{
   sent=JSON.parse(o.body).messages[0].content;
-  return Response.json({content:[{text:'P1 və P2 eyni xalı toplayıb.'}]});
+  return Response.json({content:[{type:'tool_use',name:'explain',input:{angle:'pace',summary:'P1 və P2 eyni xalı toplayıb.'}}]});
  });
  const r=await ask({ai:true});
  assert.doesNotMatch(sent,/Sabir|Azər|played_at|çempion/);
