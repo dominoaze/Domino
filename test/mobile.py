@@ -50,6 +50,9 @@ with sync_playwright() as pw:
    p.tap('#closeAI')
   assert p.input_value('#cm')=='Qaralama' and p.input_value('#wp')=='1,2'
   p.tap('[data-to=ranking]')
+  assert p.locator('#lb td.points.plus').count()==2 and p.locator('#lb td.points.neg').count()==2
+  assert p.locator('#lb td.points').first.evaluate("e=>getComputedStyle(e).fontWeight")=='800'
+  assert p.locator('#lb th[data-k=pts]').inner_text().startswith('Xal')
   p.tap('#lb [data-p="1"]')
   assert p.locator('#pf').is_visible()
   p.tap('[data-to=history]')
