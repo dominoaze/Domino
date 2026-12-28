@@ -17,7 +17,7 @@
     }
   ],
   "r2_buckets": [{"binding":"BACKUPS","bucket_name":"domino-league-archives"}],
-  "triggers": {"crons":["0 8 * * *","0 23 * * *"]},
+  "triggers": {"crons":["0 8 * * *","0 23 * * *","0,15 20 28-31 * *"]},
   "preview_urls": false,
   "ratelimits": [
     {
