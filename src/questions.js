@@ -191,6 +191,75 @@ function calculate(kind,ids,players,ms,nLast,min,top){
   const lines=[...(pair?teams:people)].filter(([,r])=>r.g>=min&&(kind!=='unbeaten'||r.w===r.g)).sort((x,y)=>value(y[1])-value(x[1])||y[1].g-x[1].g).slice(0,top).map(([id,r],i)=>(i+1)+'. '+(pair?label(id):name(id))+' · '+(value===rate?pct(r):value(r))+' ('+r.g+' oyun)');
   return {title:title+' · minimum '+min+' oyun',lines:lines.length?lines:['Uyğun nəticə yoxdur.']};
 }
+// Forecast only. Prior seasons influence the estimate, never the standings.
+async function champion(req,env,year,period,ai){
+  const prior=year-1;
+  const players=(await env.DB.prepare('SELECT id,name,archived FROM players ORDER BY id').all()).results;
+  const rows=(await env.DB.prepare('SELECT played_at,w1,w2,l1,l2,result FROM matches WHERE cancelled=0 AND played_at>=? AND played_at<? ORDER BY played_at,id').bind(prior+'-01-01',(year+1)+'-01-01').all()).results;
+  const stats=new Map(players.filter(p=>!p.archived&&normalize(p.name)!=='qonaq').map(p=>[p.id,{name:p.name,g:[0,0],pts:[0,0],wins:0}]));
+  const games=[0,0];let squares=0;
+  for(const m of rows){
+    const i=Number(m.played_at.slice(0,4))-prior;
+    games[i]++;squares+=m.result*m.result;
+    for(const id of [m.w1,m.w2,m.l1,m.l2]){
+      const p=stats.get(id);if(!p)continue;
+      p.g[i]++;p.pts[i]+=(id===m.w1||id===m.w2)?m.result:-m.result;
+    }
+  }
+  const pool=[...stats.values()].filter(p=>p.g[1]||p.g[0]>=10);
+  if(rows.length<20||pool.length<2)return {error:'Çempionluq proqnozu üçün ən azı 20 oyun və iki namizəd lazımdır.'};
+  const now=Date.now()+14400000,start=Date.UTC(year,0),end=Date.UTC(year+1,0);
+  const elapsed=Math.max(0,Math.min(1,(now-start)/(end-start)));
+  // Blend the schedule with a quarter season of prior evidence to avoid January spikes.
+  const remaining=Math.max(0,Math.round((1-elapsed)*(games[1]+games[0]/4)/(elapsed+(games[0]?0.25:0.1))));
+  const variance=squares/rows.length;
+  for(const p of pool){
+    const weight=Math.min(1,100/Math.max(1,games[0]));
+    const n=p.g[1]+p.g[0]*weight, future=remaining*n/(games[1]+games[0]*weight);
+    const rate=(p.pts[1]+weight*p.pts[0])/(n+20);
+    p.mean=p.pts[1]+future*rate;
+    p.sd=Math.sqrt(variance*future*(1+future/(n+20)));
+  }
+  // Fixed seed makes repeated queries reproducible. Share tied first places.
+  let seed=year;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)+0.5)/4294967296;
+  for(let i=0;i<2000;i++){
+    let best=-Infinity,count=0;
+    for(const p of pool){
+      p.score=Math.round(p.mean+p.sd*Math.sqrt(-2*Math.log(random()))*Math.cos(2*Math.PI*random()));
+      if(p.score>best){best=p.score;count=0}
+      if(p.score===best)count++;
+    }
+    for(const p of pool)if(p.score===best)p.wins+=1/count;
+  }
+  pool.sort((a,b)=>b.wins-a.wins);
+  const basis=[prior,year].flatMap((y,i)=>games[i]?[y+' · '+games[i]+' oyun']:[]).join(' / ');
+  const lines=pool.map(p=>p.name+' — '+(p.wins/20).toFixed(1).replace('.',',')+'%');
+  const leader=pool[0],idx=games[1]&&leader.g[1]?1:0;
+  lines.push(leader.name+' · '+(prior+idx)+' üzrə '+leader.g[idx]+' oyun, '+leader.pts[idx]+' xalis xal.');
+  if(!games[1])lines.push(year+' üçün oyun yoxdur. Təxmin yalnız '+prior+' nəticələrinə əsaslanır. Yeni mövsüm sıfır xalla başlayır.');
+  lines.push('2 000 ssenari · təxminən '+remaining+' əlavə oyun. İştirak tezliyi və oyun başına xalis xal nəzərə alınır. Əvvəlki ilin çəkisi tədricən azalır. Faizlər təxminidir.');
+  lines.push('Namizədlər cari ildə oynamış və ya əvvəlki ildə azı 10 oyun keçirmiş aktiv oyunçulardır. Qonaq daxil deyil.');
+  let source='Statistik proqnoz';
+  if(ai){
+    try{
+      if(!env.ANTHROPIC_API_KEY||!env.AUTH_LIMITER)throw Error();
+      if(!(await env.AUTH_LIMITER.limit({key:'domino-ask:'+(req.headers.get('cf-connecting-ip')||'unknown')})).success)throw Error();
+      const facts=pool.slice(0,3).map((p,i)=>({player:'P'+(i+1),games:p.g,netPoints:p.pts,chance:p.wins/2000}));
+      const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(9000),
+        headers:{'x-api-key':env.ANTHROPIC_API_KEY.trim(),'anthropic-version':'2023-06-01','content-type':'application/json'},
+        body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:250,
+          system:'Azərbaycan dilində iki qısa cümlə ilə çempionluq şanslarını müqayisə et. Yalnız P1, P2 kimi kodlardan istifadə et. Massivlər əvvəlki və hədəf ilin göstəriciləridir. Xalis xal və iştirak tezliyini şərh et. Oyun olmayan ildə forma uydurma. Əlavə rəqəm, faiz, ad və qəti hökm yazma.',
+          messages:[{role:'user',content:JSON.stringify(facts)}]})});
+      if(!res.ok)throw Error();
+      const data=await res.json(),s=data.content?.[0]?.text?.trim();
+      if(data.stop_reason==='max_tokens'||!s||s.length>500||!s.includes('P1')||/[0-9%]/.test(s.replace(/P[123]/g,''))||(!facts[2]&&s.includes('P3')))throw Error();
+      lines.unshift('AI şərhi · '+s.replace(/P([123])/g,(_,n)=>pool[n-1].name));source+=' + AI';
+    }catch{lines.push('AI şərhi alınmadı. Faizlər oyun statistikasından hesablanıb.')}
+  }
+  return {forecast:true,title:year+' · Çempionluq ehtimalları',scope:basis,source,lines,period};
+}
+
 export async function question(req,env,season){
   const body=await req.json().catch(()=>null);
   if(typeof body?.q!=='string'||!body.q.trim()||body.q.length>300)return {error:'Sual 1–300 simvol olmalıdır.'};
@@ -199,6 +268,12 @@ export async function question(req,env,season){
   const years=[...new Set(q.match(/\b20\d\d/g)||[])];
   if(years.length>1)return {error:'Bir il seçin və ya bütün tarixçə üzrə soruşun.'};
   const period=years[0]||(/indiy|umum|butun dovr|butun tarix/.test(q)?'all':/bu il|cari movsum/.test(q)?String(season):/kecen il|oten il/.test(q)?String(season-1):String(body.period||season));
+  if(/\b(cempion|chempion|champion|favorit)|birinci (ol|yer)/.test(q)&&!/\bcut|\b(olub|idi|oldu|olmusdu)\b/.test(q)){
+    const target=Number(years[0]||(/gelen il|novbeti (il|movsum)/.test(q)?season+1:period==='all'?season:period));
+    if(target!==season&&target!==season+1)return {error:'Proqnoz üçün cari və ya növbəti mövsümü seçin.'};
+    const selected=String(body.period);
+    return champion(req,env,target,selected==='all'||(+selected>=2026&&+selected<=season)?selected:String(season),body.ai!==false);
+  }
   if(period!=='all'&&(!/^20\d\d$/.test(period)||+period>season||+period<2026))return {error:'Mövcud mövsümü seçin.'};
   const nLast=Number(q.match(/\bson (\d+)\b/)?.[1]||0);
   const min=Number(q.match(/(?:en azi|minimum|min) (\d+)/)?.[1]||1);
@@ -226,6 +301,6 @@ export async function question(req,env,season){
   if(nLast&&['elo','balance'].includes(kind))return {error:'Elo üçün tam mövsümü seçin.'};
   const rows=(await env.DB.prepare('SELECT id,played_at,w1,w2,l1,l2,result FROM matches WHERE cancelled=0 ORDER BY played_at,id').all()).results;
   const ms=rows.filter(m=>{const y=m.played_at.slice(0,4);return period==='all'?+y>=2026&&+y<=season:y===period});
-  const scope=(period==='all'?'Bütün tarixçə':period+' mövsümü')+(nLast?' · son '+nLast+' oyun':'')+(ms.some(m=>m.played_at.startsWith('2026'))?' · 2026 sınaq oyunları daxildir':'');
+  const scope=(period==='all'?'Bütün tarixçə':period+' mövsümü')+(nLast?' · son '+nLast+' oyun':'');
   return {...calculate(kind,ids,players,ms,nLast,min,top),scope,source,context:{kind,ids},period};
 }
