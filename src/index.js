@@ -1,3 +1,4 @@
+import {monthly,monthlyCron} from './monthly.js';
 import {question} from './questions.js';
 import {snapshot,archive} from './backup.js';
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control':'no-store' } });
@@ -610,6 +611,7 @@ async function route(req, env) {
 
 export default {
   async scheduled(event,env){
+    if(event.cron===monthlyCron)return monthly(env,event.scheduledTime);
     const failed=[];
     if(event.cron==='0 8 * * *'){
       try { await snapshot({DB:env.DB}); } catch { failed.push('D1'); }
