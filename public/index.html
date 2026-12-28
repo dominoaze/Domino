@@ -176,6 +176,15 @@ main{padding:0 14px 12px}
 #years strong{margin-left:6px;background:var(--card);border:1px solid var(--bd);border-radius:13px;padding:11px 14px}
 #years li:first-child strong{background:#fff1c9;color:#653700;border-color:#efc35a}
 #years li:first-child strong:after{content:"🏆";float:right}
+#lb th[data-k="pts"]{background:#ffcf58;color:#402900;font-size:14px;font-weight:800;border-radius:8px 8px 0 0}
+#lb td.points{background:#fff3cd;color:#43340e;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+#lb td.points.plus{color:#006044}
+#lb td.points.neg{color:#a51635}
+@media(prefers-color-scheme:dark){
+ #lb td.points{background:#40351e;color:#ffe496}
+ #lb td.points.plus{color:#78f4c6}
+ #lb td.points.neg{color:#ffabb7}
+}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1 id="entryTitle">Domino</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
@@ -269,7 +278,7 @@ $('sub').textContent=`${currentPage==='game'?ST.matches.filter(m=>!m.cancelled).
 $('ss').innerHTML='<option value="">'+ST.season+' mövsümü</option>'+[...new Set(ST.matches.map(m=>mk(m.played_at)))].sort().map(k=>`<option value="${escHtml(k)}" ${k==ssn?'selected':''}>${escHtml(ml(k))}</option>`).join('');
 $('lb').innerHTML='<tr>'+[['','#'],['','Oyunçu'],['g','Oyun'],['w','Q'],['l','M'],['wr','Q%'],['pts','Xal'],['e','Elo'],['','Seriya']].map(([k,t])=>`<th data-k="${k}">${t}</th>`).join('')+'</tr>'+
 L.map((q,i)=>{const old=beforeRank.get(q.id),move=old===undefined?'':old>i+1?'<span class="rank-up" title="Pillə qalxıb" aria-label="Pillə qalxıb">↑</span>':old<i+1?'<span class="rank-down" title="Pillə düşüb" aria-label="Pillə düşüb">↓</span>':'';
-return `<tr><td>${i+1} ${move}</td><td data-p="${q.id}">${escHtml(q.name)}</td><td>${q.g}</td><td>${q.w}</td><td>${q.l}</td><td>${Math.round(q.w/q.g*100)}%</td><td class="${q.pts<0?'neg':''}">${q.pts>0?'+':''}${q.pts}</td><td>${q.e}</td><td>${q.s>0?q.s+'Q':-q.s+'M'}</td></tr>`}).join('');
+return `<tr><td>${i+1} ${move}</td><td data-p="${q.id}">${escHtml(q.name)}</td><td>${q.g}</td><td>${q.w}</td><td>${q.l}</td><td>${Math.round(q.w/q.g*100)}%</td><td class="points ${q.pts<0?'neg':q.pts>0?'plus':''}">${q.pts>0?'+':''}${q.pts}</td><td>${q.e}</td><td>${q.s>0?q.s+'Q':-q.s+'M'}</td></tr>`}).join('');
 const k0=(PROF&&P[PROF])?PROF:(L[0]?L[0].id:null);PROF=k0;
 if(k0){const q=P[k0],f=profStats(k0,A),c=col(k0),pc=x=>x?`${escHtml(pname(x[0]))} <b style="font-size:inherit">${Math.round(x[1].w/x[1].g*100)}%</b> <span class="mut">(${x[1].g})</span>`:'—';
 const initials=q.name.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase();
