@@ -199,6 +199,20 @@ main{padding:0 14px 12px}
 #lb.compact td,#lb.compact th{padding-inline:4px}
 #lb.compact td{padding-block:7px}
 @media(max-width:400px){#lb.compact td,#lb.compact th{padding-inline:2px;font-size:12px}#lb.compact td.points{font-size:14px}}
+.leagueFace,#honors .leagueFace,#fm .leagueFace{border-radius:50%;display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;overflow:hidden;padding:0;background:#e4edff;color:#1645a7;font:700 14px/1 system-ui}
+.leagueFace img{width:100%;height:100%;object-fit:cover}
+.leagueFace:empty:after{content:attr(data-letter)}
+#fm .leagueFace:before{display:none}
+#fm .duoFaces{display:flex;gap:5px;grid-column:2}
+#fm .duoFaces .leagueFace{border:2px solid var(--line);color:var(--tone);background:var(--field)}
+#years .leagueFace,#honors .leagueFace{margin-right:8px;box-shadow:0 0 0 2px #edc56a}
+#honors .leagueFace{width:22px;height:22px;font-size:11px}
+#duelPreview{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;text-align:center;margin:12px 0 4px;font-size:13px;font-weight:650}
+#duelPreview>div{--team:var(--sea);padding:12px 3px;border-radius:14px;background:color-mix(in srgb,var(--team) 10%,var(--card));overflow-wrap:anywhere}
+#duelPreview>div:last-child{--team:var(--violet)}
+#duelPreview .leagueFace{width:clamp(32px,10vw,48px);height:clamp(32px,10vw,48px);margin:0 3px 8px;border:2px solid var(--team)}
+#duelPreview strong{display:block;color:var(--team);font-size:22px}
+#duelPreview b{color:var(--mut);font-size:11px}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body><main>
 <h1 id="entryTitle">Domino</h1>
 <section class="card" id="loginBox"><h2>Giriş</h2><div id="login"></div><p id="err" class="sm"></p></section>
@@ -259,6 +273,58 @@ async function api(path,opts={}){const r=await fetch('/api'+path,{...opts,creden
 function loginForm(){$('login').innerHTML='<label>Qrup açarı<input id="gk" type="password"></label><button id="gLogin">Giriş</button> <label>Admin açarı<input id="ak" type="password"></label><button id="aLogin">Admin girişi</button>';
 for(const [id,input,role] of [['gLogin','gk','member'],['aLogin','ak','admin']])$(id).onclick=async()=>{try{await api('/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role,key:$(input).value.trim()})});await boot()}catch(e){$('err').textContent=e.msg||'Giriş alınmadı'}}}
 const drafts=new Map();
+// Render portraits separately so cached pair analyses never carry old photos.
+function face(id,name=pname(id)){
+  const el=document.createElement('span');
+  el.className='leagueFace';el.setAttribute('aria-hidden','true');
+  el.dataset.letter=name.slice(0,1).toLocaleUpperCase('az');
+  if(id&&drafts.has(id)){
+    const img=new Image();img.alt='';img.src=drafts.get(id);el.append(img);
+  }
+  return el;
+}
+function gameFaces(){
+  if(ROLE!=='admin')return;
+  for(const key of ['wp','lp']){
+    const input=$(key);if(!input)continue;
+    const label=input.closest('label');
+    label.querySelector('.duoFaces')?.remove();
+    if(!input.value)continue;
+    const duo=document.createElement('div');duo.className='duoFaces';
+    duo.append(...input.value.split(',').map(id=>face(Number(id))));
+    label.append(duo);
+  }
+}
+function cupFaces(){
+  if(ROLE!=='admin')return;
+  for(const el of document.querySelectorAll('#years strong,#honors > span')){
+    el.querySelector('.leagueFace')?.remove();
+    const name=el.firstChild.textContent.trim();
+    const player=ST.players.find(p=>p.name.trim().toLocaleLowerCase('az')===name.toLocaleLowerCase('az'));
+    el.prepend(face(player?.id,name));
+  }
+}
+function duelFaces(){
+  if(ROLE!=='admin')return;
+  $('duelPreview')?.remove();
+  const a=$('forecastPairA')?.value,b=$('forecastPairB')?.value;
+  if(!a||!b)return;
+  const board=document.createElement('div');board.id='duelPreview';
+  for(const [side,value] of [['A',a],['B',b]]){
+    if(side==='B'){const vs=document.createElement('b');vs.textContent='VS';board.append(vs)}
+    const team=document.createElement('div'),ids=value.split(',').map(Number);
+    const names=document.createElement('div');names.textContent=side+' · '+ids.map(pname).join(' + ');
+    const odds=document.createElement('strong');odds.dataset.side=side;
+    team.append(...ids.map(id=>face(id)),names,odds);board.append(team);
+  }
+  $('pairControls').after(board);
+  if(PAIRMSG)showOdds(leagueForecast([...a.split(','),...b.split(',')].map(Number),[]));
+}
+function showOdds(model){
+  if(ROLE!=='admin'||!model.enough)return;
+  for(const el of document.querySelectorAll('#duelPreview strong'))
+    el.textContent=(el.dataset.side==='A'?model.pct:100-model.pct)+'%';
+}
 function photoUI(){
   if(ROLE!=='admin')return;
   const panel=$('photoPanel'),pick=$('photoPlayer'),file=$('photoFile'),save=$('photoSave'),remove=$('photoRemove'),msg=$('photoMsg');
@@ -312,7 +378,7 @@ function photoUI(){
     try{
       await api('/admin/photos',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,image})});
       if(image)drafts.set(id,image);else drafts.delete(id);
-      reset();msg.textContent=image?'Yadda saxlanıldı. Yalnız admin görür.':'Foto silindi.';
+      reset();gameFaces();cupFaces();duelFaces();msg.textContent=image?'Yadda saxlanıldı. Yalnız admin görür.':'Foto silindi.';
     }catch(e){msg.textContent=e.msg||'Yadda saxlamaq mümkün olmadı.'}
     finally{pick.disabled=file.disabled=$('photoZoom').disabled=false;refresh()}
   }
@@ -320,7 +386,7 @@ function photoUI(){
   reset();file.disabled=pick.disabled=true;
   api('/admin/photos').then(({photos})=>{
     for(const row of photos)drafts.set(row.id,row.image);
-    file.disabled=pick.disabled=false;refresh();
+    file.disabled=pick.disabled=false;refresh();gameFaces();cupFaces();duelFaces();
   }).catch(()=>{msg.textContent='Fotolar yüklənmədi. Səhifəni yeniləyin.'});
 }
 function avatar(id,initial){
@@ -404,7 +470,7 @@ $('chips').innerHTML=activePlayers().map(p=>`<button class="chip ${on.has(p.id)?
 const PR=pairs(A),ap=activePlayers();
 $('hm').innerHTML='<tr><th></th>'+ap.map(p=>`<th>${escHtml(p.name.slice(0,3))}</th>`).join('')+'</tr>'+ap.map(a=>`<tr><th>${escHtml(a.name)}</th>`+ap.map(c=>{if(a.id==c.id)return'<td></td>';const u=PR[[a.id,c.id].sort((x,y)=>x-y).join(',')];if(!u||u.g<2)return'<td class="mut">·</td>';const p=u.w/u.g*100;return`<td title="${u.w}/${u.g}" style="background:color-mix(in srgb,${p>=50?'var(--ac)':'var(--bad)'} ${Math.round(Math.abs(p-50)*1.6)}%,transparent)">${Math.round(p)}</td>`}).join('')+'</tr>').join('');
 refreshLists();
-frm();rAdm();renderInsights()}
+frm();rAdm();renderInsights();cupFaces()}
 const AICACHE={};
 async function loadAiChar(pid,q,f){
 const requestedSeason=ST.season;
@@ -426,7 +492,7 @@ function renderInsights(){
   $('trendText').textContent=TRENDMSG;
   $('pairResult').innerHTML=PAIRMSG;
   const people=activePlayers();
-  if(people.length<4){$('pairControls').textContent='Cüt seçimi üçün ən azı 4 aktiv oyunçu lazımdır.';return}
+  if(people.length<4){$('duelPreview')?.remove();$('pairControls').textContent='Cüt seçimi üçün ən azı 4 aktiv oyunçu lazımdır.';return}
   const firstPairs=allPairs(), pairValue=pair=>pair.map(p=>p.id).join(',');
   const a=PAIRIDS.slice(0,2).join(','),b=PAIRIDS.slice(2,4).join(',');
   const allowedA=firstPairs.some(p=>pairValue(p)===a)?a:'';
@@ -437,7 +503,7 @@ function renderInsights(){
   const choose=(a,b)=>{PAIRIDS.splice(0,4,...[...a.split(','),...b.split(',')].map(Number));PAIRMSG='';renderInsights()};
   $('forecastPairA').onchange=e=>choose(e.target.value,'');
   $('forecastPairB').onchange=e=>choose(allowedA,e.target.value);
-  $('pairBtn').onclick=comparePairs;
+  $('pairBtn').onclick=comparePairs;duelFaces();
 }
 function trendFacts(pid){
   const ms=orderedMatches(actMatches()).filter(m=>[m.w1,m.w2,m.l1,m.l2].includes(pid));
@@ -521,12 +587,13 @@ function leagueForecast(ids,counted=[]){
   const pct=Math.round((100-historyWeight)*chance(current)+historyWeight*old);
   const forecast=!enough?'Məlumat azdır, favorit seçmək tezdir.':
     'A '+pct+'% · B '+(100-pct)+'% · '+(Math.abs(pct-50)<5?'Şanslar yaxındır':(pct>50?'A':'B')+' cütü öndədir');
-  return {years,enough,forecast,historyWeight};
+  return {years,enough,forecast,historyWeight,pct};
 }
 async function comparePairs(){
   const box=$('pairResult'),button=$('pairBtn'),ids=Array.from({length:4},(_,i)=>PAIRIDS[i]);
   if(ids.some(id=>!id||!activePlayers().some(p=>p.id===id))||new Set(ids).size!==4){box.textContent='Püşkdən çıxan 4 fərqli oyunçunu seçin.';return}
   const run=++pregameRun,counted=[],model=leagueForecast(ids,counted);
+  showOdds(model);
   const [a,b]=model.years[0].teams;
   const label=t=>escHtml(t.players.map(p=>p.name).join(' + '));
   const summary='<p><b>A</b> · '+label(a)+'<br><b>B</b> · '+label(b)+'</p>'+
@@ -598,6 +665,7 @@ $('fm').innerHTML=`<label class="won"><span>Qalib cüt</span><select id="wp" req
 <label style="flex:1 1 200px">Şərh (könüllü)<textarea id="cm" placeholder="məs: Adil tək başına vuruşdu" maxlength="300">${escHtml(cmv)}</textarea></label>
 <button id="add">Əlavə et</button>`;
 $('wp').onchange=()=>frm();
+if(ROLE==='admin'){$('lp').onchange=gameFaces;gameFaces()}
 $('add').onclick=async()=>{$('ferr').textContent='';
 if(!$('wp').value||!$('lp').value||!$('r').value){$('ferr').textContent='Qalib cütünü, uduzan cütünü və nəticəni seçin';return}
 const lastId=ST.lastId??ST.matches.reduce((max,m)=>m.cancelled?max:Math.max(max,m.id),0);

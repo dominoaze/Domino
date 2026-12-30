@@ -82,6 +82,10 @@ with sync_playwright() as pw:
   assert photos[1].startswith('data:image/jpeg;base64,')
   assert p.locator('#lb [data-p="1"] img').count()==1
   assert p.locator('#pf .profile-avatar img').count()==1
+  assert p.locator('#years strong .leagueFace').count()==17
+  assert p.locator('#years strong img').count()==6
+  assert p.locator('#honors .leagueFace img').count()==1
+  assert p.locator('#fm .won img').count()==1
   p.tap('#settingsOpen')
   assert p.locator('#recent').is_visible()
   p.tap('#aiOpen')
@@ -98,8 +102,11 @@ with sync_playwright() as pw:
   p.tap('[data-to=pairs]')
   p.select_option('#forecastPairA','1,2')
   p.select_option('#forecastPairB','3,4')
+  assert p.locator('#duelPreview .leagueFace').count()==4
+  assert p.locator('#duelPreview img').count()==1
   p.tap('#pairBtn')
   p.wait_for_selector('.pair-ai')
+  assert sum(int(x.rstrip('%')) for x in p.locator('#duelPreview strong').all_text_contents())==100
   assert '2026' in p.inner_text('#pairResult') and '2027' in p.inner_text('#pairResult')
   p.tap('#pairResult summary')
   assert p.locator('#pairResult li').count()==8
@@ -111,6 +118,7 @@ with sync_playwright() as pw:
   p.tap('[data-to=game]')
   p.select_option('#wp','1,2')
   p.select_option('#lp','3,4')
+  assert p.locator('#fm .duoFaces .leagueFace').count()==4
   p.select_option('#r','4')
   p.evaluate("document.getElementById('add').click();document.getElementById('add').click()")
   p.wait_for_function("document.getElementById('ferr').textContent.includes('Siyahı')")
@@ -120,6 +128,15 @@ with sync_playwright() as pw:
   p.wait_for_selector('#wp')
   p.tap('[data-to=ranking]')
   assert p.locator('#lb th').count()==9
+  assert p.locator('#hall .leagueFace').count()==0
+  p.tap('[data-to=game]')
+  p.select_option('#wp','1,2')
+  p.select_option('#lp','3,4')
+  assert p.locator('#fm .duoFaces').count()==0
+  p.tap('[data-to=pairs]')
+  p.select_option('#forecastPairA','1,2')
+  p.select_option('#forecastPairB','3,4')
+  assert p.locator('#duelPreview').count()==0
   assert p.locator('#lb .draftAvatar').count()==0
   p.tap('#settingsOpen')
   assert p.locator('#photoPanel').is_hidden()
