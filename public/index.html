@@ -252,8 +252,8 @@ main{padding:0 14px 12px}
 <p class="mut sm" id="histTotal"></p><div id="recent"></div><button id="moreGames">Daha 25 oyun</button></section></div>
 <div data-page="settings" hidden><section class="card"><h2>Hesab</h2><div id="account"></div><p id="logoutErr" role="status"></p></section>
 <section class="card" hidden id="photoPanel">
-<h2>Oyunçu fotoları · Admin sınağı</h2>
-<p class="sm mut">Fotolar və yığcam reytinq yalnız adminə görünür. Ölçülər bu cihazda saxlanılır.</p>
+<h2>Oyunçu fotoları</h2>
+<p class="sm mut">Saxlanılan fotolar bütün üzvlərə görünür. Ölçülər bu cihazda saxlanılır.</p>
 <label>Oyunçu<select id="photoPlayer"></select></label>
 <div class="row photoPreview"><div class="profile-avatar"><span class="draftAvatar"></span></div><div><div class="sm mut">Reytinq</div><span class="draftAvatar"></span><strong id="photoSample"></strong></div></div>
 <label>Foto seç<input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp"></label>
@@ -284,7 +284,6 @@ function face(id,name=pname(id)){
   return el;
 }
 function gameFaces(){
-  if(ROLE!=='admin')return;
   for(const key of ['wp','lp']){
     const input=$(key);if(!input)continue;
     const label=input.closest('label');
@@ -296,7 +295,6 @@ function gameFaces(){
   }
 }
 function cupFaces(){
-  if(ROLE!=='admin')return;
   for(const el of document.querySelectorAll('#years strong,#honors > span')){
     el.querySelector('.leagueFace')?.remove();
     const name=el.firstChild.textContent.trim();
@@ -305,7 +303,6 @@ function cupFaces(){
   }
 }
 function duelFaces(){
-  if(ROLE!=='admin')return;
   $('duelPreview')?.remove();
   const a=$('forecastPairA')?.value,b=$('forecastPairB')?.value;
   if(!a||!b)return;
@@ -321,11 +318,22 @@ function duelFaces(){
   if(PAIRMSG)showOdds(leagueForecast([...a.split(','),...b.split(',')].map(Number),[]));
 }
 function showOdds(model){
-  if(ROLE!=='admin'||!model.enough)return;
+  if(!model.enough)return;
   for(const el of document.querySelectorAll('#duelPreview strong'))
     el.textContent=(el.dataset.side==='A'?model.pct:100-model.pct)+'%';
 }
 function photoUI(){
+  if(ROLE==='member'){
+    api('/photos').then(({photos})=>{
+      for(const row of photos)drafts.set(row.id,row.image);
+      for(const el of document.querySelectorAll('.draftAvatar[data-avatar]')){
+        const url=drafts.get(Number(el.dataset.avatar));
+        if(url){const img=new Image();img.alt='';img.src=url;el.replaceChildren(img)}
+      }
+      gameFaces();cupFaces();duelFaces();
+    }).catch(()=>console.warn('Fotolar yüklənmədi'));
+    return;
+  }
   if(ROLE!=='admin')return;
   const panel=$('photoPanel'),pick=$('photoPlayer'),file=$('photoFile'),save=$('photoSave'),remove=$('photoRemove'),msg=$('photoMsg');
   panel.hidden=false;
@@ -378,7 +386,7 @@ function photoUI(){
     try{
       await api('/admin/photos',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,image})});
       if(image)drafts.set(id,image);else drafts.delete(id);
-      reset();gameFaces();cupFaces();duelFaces();msg.textContent=image?'Yadda saxlanıldı. Yalnız admin görür.':'Foto silindi.';
+      reset();gameFaces();cupFaces();duelFaces();msg.textContent=image?'Yadda saxlanıldı. Foto bütün üzvlərə görünür.':'Foto silindi.';
     }catch(e){msg.textContent=e.msg||'Yadda saxlamaq mümkün olmadı.'}
     finally{pick.disabled=file.disabled=$('photoZoom').disabled=false;refresh()}
   }
@@ -436,7 +444,7 @@ const A=actMatches(),P=calc(A),L=standings(A),before=standings(orderedMatches(A)
 $('gameYear').textContent=ST.season+' mövsümü';
 $('sub').textContent=`${currentPage==='game'?ST.matches.filter(m=>!m.cancelled).length:A.length} oyun · ${activePlayers().length} aktiv oyunçu`;
 $('ss').innerHTML='<option value="">'+ST.season+' mövsümü</option>'+[...new Set(ST.matches.map(m=>mk(m.played_at)))].sort().map(k=>`<option value="${escHtml(k)}" ${k==ssn?'selected':''}>${escHtml(ml(k))}</option>`).join('');
-const compact=ROLE==='admin';$('lb').classList.toggle('compact',compact);
+const compact=true;$('lb').classList.toggle('compact',compact);
 $('lb').innerHTML='<tr>'+[['','#'],['','Oyunçu'],['g','Oyun'],...(compact?[]:[['w','Q'],['l','M']]),['wr','Q%'],['pts','Xal'],['e','Elo'],['','Seriya']].map(([k,t])=>`<th data-k="${k}">${t}</th>`).join('')+'</tr>'+
 L.map((q,i)=>{const old=beforeRank.get(q.id),move=old===undefined?'':old>i+1?'<span class="rank-up" title="Pillə qalxıb" aria-label="Pillə qalxıb">↑</span>':old<i+1?'<span class="rank-down" title="Pillə düşüb" aria-label="Pillə düşüb">↓</span>':'';
 return `<tr><td>${i+1} ${move}</td><td data-p="${q.id}">${compact?avatar(q.id,q.name.slice(0,1)):''}${escHtml(q.name)}</td><td>${q.g}</td>${compact?'':`<td>${q.w}</td><td>${q.l}</td>`}<td>${Math.round(q.w/q.g*100)}%</td><td class="points ${q.pts<0?'neg':q.pts>0?'plus':''}">${q.pts>0?'+':''}${q.pts}</td><td>${q.e}</td><td>${q.s>0?q.s+'Q':-q.s+'M'}</td></tr>`}).join('');
@@ -665,7 +673,7 @@ $('fm').innerHTML=`<label class="won"><span>Qalib cüt</span><select id="wp" req
 <label style="flex:1 1 200px">Şərh (könüllü)<textarea id="cm" placeholder="məs: Adil tək başına vuruşdu" maxlength="300">${escHtml(cmv)}</textarea></label>
 <button id="add">Əlavə et</button>`;
 $('wp').onchange=()=>frm();
-if(ROLE==='admin'){$('lp').onchange=gameFaces;gameFaces()}
+{$('lp').onchange=gameFaces;gameFaces()}
 $('add').onclick=async()=>{$('ferr').textContent='';
 if(!$('wp').value||!$('lp').value||!$('r').value){$('ferr').textContent='Qalib cütünü, uduzan cütünü və nəticəni seçin';return}
 const lastId=ST.lastId??ST.matches.reduce((max,m)=>m.cancelled?max:Math.max(max,m.id),0);

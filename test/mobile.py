@@ -23,6 +23,8 @@ with sync_playwright() as pw:
     return r.fulfill(status=412,json={'error':'Siyahı dəyişib'})
    if url.endswith('/state'):return r.fulfill(json=data)
    if url.endswith('/whoami'):return r.fulfill(json={'role':role})
+   if url.endswith('/api/photos') and r.request.method=='GET':
+    return r.fulfill(json={'photos':[{'id':k,'image':v} for k,v in photos.items() if v]})
    if url.endswith('/admin/photos'):
     if role!='admin':return r.fulfill(status=403,json={})
     if r.request.method=='POST':
@@ -127,17 +129,18 @@ with sync_playwright() as pw:
   p.reload()
   p.wait_for_selector('#wp')
   p.tap('[data-to=ranking]')
-  assert p.locator('#lb th').count()==9
-  assert p.locator('#hall .leagueFace').count()==0
+  assert p.locator('#lb th').count()==7
+  assert p.locator('#years strong .leagueFace').count()==17
+  p.wait_for_selector('#lb [data-p="1"] img')
   p.tap('[data-to=game]')
   p.select_option('#wp','1,2')
   p.select_option('#lp','3,4')
-  assert p.locator('#fm .duoFaces').count()==0
+  assert p.locator('#fm .duoFaces img').count()==1
   p.tap('[data-to=pairs]')
   p.select_option('#forecastPairA','1,2')
   p.select_option('#forecastPairB','3,4')
-  assert p.locator('#duelPreview').count()==0
-  assert p.locator('#lb .draftAvatar').count()==0
+  assert p.locator('#duelPreview img').count()==1
+  assert p.locator('#lb .draftAvatar').count()>0
   p.tap('#settingsOpen')
   assert p.locator('#photoPanel').is_hidden()
   role='admin'
