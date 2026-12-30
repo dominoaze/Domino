@@ -266,3 +266,23 @@ test('R2 verification failure keeps D1 copy and sends generic alert via mock bot
  assert.equal(db.prepare('SELECT at FROM backup_status WHERE id=2').get(),undefined);
  assert.deepEqual(alerts,[{chat_id:'demo',text:'⚠️ Domino ehtiyat nüsxəsini yoxlayın (R2).'}]);
 });
+
+test('private photo drafts require admin and never enter league state',async()=>{
+ const {api}=setup(),path='admin/photos';
+ assert.equal((await api(path)).status,401);
+ await api('login',member);
+ assert.equal((await api(path)).status,403);
+ assert.equal((await api(path,{id:1,image:null})).status,403);
+ await api('login',{role:'admin',key:'a'});
+ assert.equal((await api(path,{id:1,image:'data:image/svg+xml,<svg/>'})).status,400);
+ assert.equal((await api(path,{id:999,image:null})).status,400);
+ const image='data:image/jpeg;base64,'+btoa('\xff\xd8\xff\xc0\x00\x11\x08\x01\x00\x01\x00\xff\xd9');
+ assert.equal((await api(path,{id:1,image})).status,200);
+ assert.deepEqual((await (await api(path)).json()).photos,[{id:1,image}]);
+ await api('login',member);
+ assert.equal((await api(path)).status,403);
+ assert.doesNotMatch(await (await api('state')).text(),/data:image/);
+ await api('login',{role:'admin',key:'a'});
+ assert.equal((await api(path,{id:1,image:null})).status,200);
+ assert.deepEqual((await (await api(path)).json()).photos,[]);
+});
