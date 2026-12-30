@@ -48,7 +48,7 @@ with sync_playwright() as pw:
   p.tap('#cups')
   assert p.locator('#hall').is_visible() and not p.locator('#seasonBar').is_visible()
   assert p.locator('#years time').all_text_contents()==list(map(str,range(2026,2009,-1)))
-  assert p.locator('#years strong').all_text_contents()=='Sabir Azər Yusif Azər Niyazi Elnur Sabir Sabir Niyazi Niyazi Azər Azər Azər Həsən Niyazi Azər Adil'.split()
+  assert p.locator('#years strong').all_text_contents()=='Sabir Azər Yusif Azər Niyazi Qonaq Sabir Sabir Niyazi Niyazi Azər Azər Azər Həsən Niyazi Azər Adil'.split()
   assert p.evaluate('document.documentElement.scrollWidth')<=width
   for tab in ['ranking','player','pairs','history','game']:
    p.tap('[data-to="'+tab+'"]')
