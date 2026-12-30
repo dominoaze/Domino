@@ -386,7 +386,7 @@ function photoUI(){
     try{
       await api('/admin/photos',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,image})});
       if(image)drafts.set(id,image);else drafts.delete(id);
-      reset();gameFaces();cupFaces();duelFaces();msg.textContent=image?'Yadda saxlanıldı. Yalnız admin görür.':'Foto silindi.';
+      reset();gameFaces();cupFaces();duelFaces();msg.textContent=image?'Yadda saxlanıldı. Foto bütün üzvlərə görünür.':'Foto silindi.';
     }catch(e){msg.textContent=e.msg||'Yadda saxlamaq mümkün olmadı.'}
     finally{pick.disabled=file.disabled=$('photoZoom').disabled=false;refresh()}
   }
