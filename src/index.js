@@ -572,10 +572,14 @@ async function route(req, env) {
     return J({resetLocked:true,season,lastId,players:pl.results,matches,history});
   }
   if (p === '/api/matches' && m === 'POST') return addMatch(req, env, role);
+  if (p === '/api/photos' && m === 'GET') {
+    const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='admin_photos'").first();
+    return J({photos:table ? (await env.DB.prepare('SELECT id,image FROM admin_photos').all()).results : []});
+  }
   if (p.startsWith('/api/admin/')) {
     if (role !== 'admin') return J({ error: 'yalnız admin' }, 403);
     if(p==='/api/admin/photos'&&['GET','POST'].includes(m)){
-      // Private drafts stay outside state, exports and gameplay snapshots.
+      // Portraits stay outside state, exports and gameplay snapshots.
       await env.DB.prepare('CREATE TABLE IF NOT EXISTS admin_photos (id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE, image TEXT NOT NULL)').run();
       if(m==='GET')return J({photos:(await env.DB.prepare('SELECT id,image FROM admin_photos').all()).results});
       if(Number(req.headers.get('content-length'))>125000)return J({error:'Foto çox böyükdür'},413);
