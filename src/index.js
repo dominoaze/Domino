@@ -574,6 +574,24 @@ async function route(req, env) {
   if (p === '/api/matches' && m === 'POST') return addMatch(req, env, role);
   if (p.startsWith('/api/admin/')) {
     if (role !== 'admin') return J({ error: 'yalnız admin' }, 403);
+    if(p==='/api/admin/photos'&&['GET','POST'].includes(m)){
+      // Private drafts stay outside state, exports and gameplay snapshots.
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS admin_photos (id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE, image TEXT NOT NULL)').run();
+      if(m==='GET')return J({photos:(await env.DB.prepare('SELECT id,image FROM admin_photos').all()).results});
+      if(Number(req.headers.get('content-length'))>125000)return J({error:'Foto çox böyükdür'},413);
+      const body=await req.json().catch(()=>null);
+      if(!Number.isSafeInteger(body?.id)||!await env.DB.prepare('SELECT id FROM players WHERE id=? AND archived=0').bind(body.id).first())return J({error:'Oyunçu tapılmadı'},400);
+      const {id,image}=body;
+      if(image===null)await env.DB.prepare('DELETE FROM admin_photos WHERE id=?').bind(id).run();
+      else{
+        if(typeof image!=='string'||image.length>120000||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))return J({error:'Foto formatı yanlışdır'},400);
+        let bytes;
+        try{bytes=atob(image.split(',')[1])}catch{}
+        if(!bytes?.endsWith('\xff\xd9')||!bytes.includes('\xff\xc0\x00\x11\x08\x01\x00\x01\x00'))return J({error:'256 × 256 JPEG tələb olunur'},400);
+        await env.DB.prepare('INSERT INTO admin_photos(id,image) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET image=excluded.image').bind(id,image).run();
+      }
+      return J({ok:true});
+    }
     if(p==='/api/admin/backup-status' && m==='GET'){
       const exists=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='backup_status'").first();
       const local=exists && await env.DB.prepare('SELECT at,destination FROM backup_status WHERE id=1').first();

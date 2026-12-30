@@ -9,6 +9,8 @@ with sync_playwright() as pw:
   p=b.new_page(viewport={'width':width,'height':830},is_mobile=True,has_touch=True)
   errors=[]
   sent=[]
+  role='admin'
+  photos={}
   p.on('pageerror',lambda e:errors.append(str(e)))
   def route(r):
    url=r.request.url
@@ -20,7 +22,13 @@ with sync_playwright() as pw:
     sent.append(r.request.post_data_json)
     return r.fulfill(status=412,json={'error':'Siyahı dəyişib'})
    if url.endswith('/state'):return r.fulfill(json=data)
-   if url.endswith('/whoami'):return r.fulfill(json={'role':'admin'})
+   if url.endswith('/whoami'):return r.fulfill(json={'role':role})
+   if url.endswith('/admin/photos'):
+    if role!='admin':return r.fulfill(status=403,json={})
+    if r.request.method=='POST':
+     v=r.request.post_data_json
+     photos[v['id']]=v['image']
+    return r.fulfill(json={'photos':[{'id':k,'image':v} for k,v in photos.items() if v]})
    if url.endswith('/insights'):return r.fulfill(json={'text':'Cütlərin son oyunlarına görə üstünlük Azər və Sabirdədir.'})
    r.abort()
   p.route('**/*',route)
@@ -64,6 +72,16 @@ with sync_playwright() as pw:
   assert p.locator('#recent article').count()==7
   p.tap('#settingsOpen')
   assert p.locator('#adminCard').is_visible()
+  assert p.locator('#photoPanel').is_visible()
+  assert p.locator('#lb th').count()==7
+  p.wait_for_function("!document.querySelector('#photoFile').disabled")
+  p.set_input_files('#photoFile',dict(name='demo.png',mimeType='image/png',buffer=p.screenshot()))
+  p.wait_for_selector('#photoPanel img')
+  p.tap('#photoSave')
+  p.wait_for_function("document.querySelector('#photoMsg').textContent.includes('Yadda saxlanıldı')")
+  assert photos[1].startswith('data:image/jpeg;base64,')
+  assert p.locator('#lb [data-p="1"] img').count()==1
+  assert p.locator('#pf .profile-avatar img').count()==1
   p.tap('#settingsOpen')
   assert p.locator('#recent').is_visible()
   p.tap('#aiOpen')
@@ -97,6 +115,15 @@ with sync_playwright() as pw:
   p.evaluate("document.getElementById('add').click();document.getElementById('add').click()")
   p.wait_for_function("document.getElementById('ferr').textContent.includes('Siyahı')")
   assert len(sent)==1 and sent[0]['lastId']==7 and sent[0]['r']==4
+  role='member'
+  p.reload()
+  p.wait_for_selector('#wp')
+  p.tap('[data-to=ranking]')
+  assert p.locator('#lb th').count()==9
+  assert p.locator('#lb .draftAvatar').count()==0
+  p.tap('#settingsOpen')
+  assert p.locator('#photoPanel').is_hidden()
+  role='admin'
   p.close()
  data['history']=[dict(m,played_at='2026-12-30') for m in data['matches']]
  data['matches']=[]
